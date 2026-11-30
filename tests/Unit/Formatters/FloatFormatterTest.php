@@ -59,4 +59,11 @@ describe('FloatFormatter', function (): void {
 
         expect($result)->not->toContain('text-red-600');
     });
+
+    it('keeps the digits of a value below 0.0001 instead of showing zero', function (): void {
+        $formatter = new FloatFormatter();
+
+        expect($formatter->format(0.00000024))->toBe('0,00000024')
+            ->and($formatter->format('0.0000170000'))->toBe('0,000017');
+    });
 });
