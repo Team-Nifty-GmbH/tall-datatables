@@ -16,7 +16,13 @@ class FloatFormatter implements Formatter
 
         $floatValue = (float) $value;
 
-        $decimals = fmod($floatValue, 1) === 0.0 ? 2 : strlen(rtrim(substr((string) abs($floatValue), strpos((string) abs($floatValue), '.') + 1), '0'));
+        // A float below 0.0001 casts to "2.4E-7", which hides its digits; those get spelled out to at most ten decimals.
+        $plain = (string) abs($floatValue);
+        if (str_contains($plain, 'E')) {
+            $plain = number_format(abs($floatValue), 10, '.', '');
+        }
+
+        $decimals = fmod($floatValue, 1) === 0.0 ? 2 : strlen(rtrim(substr($plain, strpos($plain, '.') + 1), '0'));
         $formatted = number_format($floatValue, $decimals, ',', '.');
 
         if (! $this->colored) {
