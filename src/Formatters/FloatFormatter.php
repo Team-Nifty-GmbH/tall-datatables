@@ -22,7 +22,7 @@ class FloatFormatter implements Formatter
             $plain = number_format(abs($floatValue), 10, '.', '');
         }
 
-        $decimals = fmod($floatValue, 1) === 0.0 ? 2 : strlen(rtrim(substr($plain, strpos($plain, '.') + 1), '0'));
+        $decimals = fmod($floatValue, 1) === 0.0 ? 2 : (strlen(rtrim(substr($plain, strpos($plain, '.') + 1), '0')) ?: 2);
         $formatted = number_format($floatValue, $decimals, ',', '.');
 
         if (! $this->colored) {
