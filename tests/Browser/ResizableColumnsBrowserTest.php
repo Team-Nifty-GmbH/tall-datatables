@@ -207,6 +207,47 @@ describe('Resizable columns', function (): void {
         expect($data['hasWidths'])->toBeTrue();
     });
 
+    it('keeps the columns reaching the right edge after a column was narrowed', function (): void {
+        $page = visitLivewire(ResizablePostDataTable::class);
+
+        $page->wait(2);
+
+        $result = $page->script('() => {
+            return new Promise((resolve) => {
+                const handle = document.querySelector(".cursor-col-resize");
+                if (!handle) return resolve({ error: "no handle found" });
+
+                const table = handle.closest("table");
+                const rect = handle.getBoundingClientRect();
+
+                handle.dispatchEvent(new MouseEvent("mousedown", {
+                    clientX: rect.left, clientY: rect.top, bubbles: true,
+                }));
+                document.dispatchEvent(new MouseEvent("mousemove", {
+                    clientX: rect.left - 100, clientY: rect.top, bubbles: true,
+                }));
+                document.dispatchEvent(new MouseEvent("mouseup", {
+                    clientX: rect.left - 100, bubbles: true,
+                }));
+
+                setTimeout(() => {
+                    const cells = table.querySelector("thead > tr:first-child").cells;
+                    resolve({
+                        tableRight: Math.round(table.getBoundingClientRect().right),
+                        lastCellRight: Math.round(cells[cells.length - 1].getBoundingClientRect().right),
+                        headCells: cells.length,
+                        footerColspan: table.querySelector("tfoot td[colspan]")?.colSpan,
+                    });
+                }, 2000);
+            });
+        }');
+
+        $data = is_array($result) && isset($result[0]) ? $result[0] : $result;
+
+        expect($data['lastCellRight'])->toBe($data['tableRight'])
+            ->and($data['footerColspan'])->toBe($data['headCells']);
+    });
+
     it('has no JavaScript errors during resize', function (): void {
         $page = visitLivewire(ResizablePostDataTable::class);
 

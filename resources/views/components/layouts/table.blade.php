@@ -395,15 +395,18 @@
                 @php extract($this->getIslandData()); @endphp
                 @php
                     $hasRelevance = $this->hasRelevance;
+                    // A colspan past the real column count adds empty columns, and once the
+                    // stored widths fix the layout those take the leftover width on the right.
+                    $colCount = 1 + (int) $hasRelevance + count($this->enabledCols) + ($rowActions || ($showRestoreButton && $allowSoftDeletes) ? 1 : 0) + ($hasSidebar ? 1 : 0);
                 @endphp
                 @if (! $this->initialized)
                     <tr>
-                        <td colspan="100%" class="h-24 w-24 p-8"></td>
+                        <td colspan="{{ $colCount }}" class="h-24 w-24 p-8"></td>
                     </tr>
                 @elseif ($this->isGrouped())
                     @if (empty($this->data['groups'] ?? []))
                         <tr>
-                            <td colspan="100%" class="h-24 w-24 p-8">
+                            <td colspan="{{ $colCount }}" class="h-24 w-24 p-8">
                                 <div class="flex w-full flex-col items-center dark:text-gray-50">
                                     <x-icon outline name="{{ $this->positiveEmptyState ? 'face-smile' : 'face-frown' }}" class="m-auto h-24 w-24" />
                                     <div class="text-center">{{ $this->positiveEmptyState ? __('All clear!') : __('No data found') }}</div>
@@ -422,11 +425,12 @@
                             :row-actions="$rowActions"
                             :show-restore-button="$showRestoreButton"
                             :has-sidebar="$hasSidebar"
+                            :col-count="$colCount"
                         />
                     @endif
                 @elseif (empty($this->data['data'] ?? []))
                     <tr>
-                        <td colspan="100%" class="h-24 w-24 p-8">
+                        <td colspan="{{ $colCount }}" class="h-24 w-24 p-8">
                             <div class="flex w-full flex-col items-center dark:text-gray-50">
                                 <x-icon outline name="{{ $this->positiveEmptyState ? 'face-smile' : 'face-frown' }}" class="m-auto h-24 w-24" />
                                 <div class="text-center">{{ $this->positiveEmptyState ? __('All clear!') : __('No data found') }}</div>
@@ -462,6 +466,9 @@
             <tfoot>
                 @island(name: 'footer')
                 @php extract($this->getIslandData()); @endphp
+                @php
+                    $colCount = 1 + (int) $this->hasRelevance + count($this->enabledCols) + ($rowActions || ($showRestoreButton && $allowSoftDeletes) ? 1 : 0) + ($hasSidebar ? 1 : 0);
+                @endphp
                 @if (! empty($this->data['aggregates'] ?? []))
                     @foreach ($this->data['aggregates'] as $name => $aggregate)
                         <tr class="dark:bg-secondary-800 bg-gray-50/50 text-sm text-gray-500 dark:text-gray-400">
@@ -479,7 +486,9 @@
                                     </span>
                                 </td>
                             @endforeach
-                            <td class="border-t border-gray-100 px-3 py-2.5 whitespace-nowrap dark:border-secondary-700/50"></td>
+                            @if ($hasSidebar)
+                                <td class="border-t border-gray-100 px-3 py-2.5 whitespace-nowrap dark:border-secondary-700/50"></td>
+                            @endif
                             @if ($rowActions)
                                 <td class="border-t border-gray-100 px-3 py-2.5 whitespace-nowrap dark:border-secondary-700/50"></td>
                             @endif
@@ -489,14 +498,14 @@
                 @if (! $hasInfiniteScroll)
                     @if (isset($this->data['current_page']))
                         <tr>
-                            <td colspan="100%">
+                            <td colspan="{{ $colCount }}">
                                 <x-tall-datatables::pagination />
                             </td>
                         </tr>
                     @endif
                 @else
                     <tr>
-                        <td x-intersect:enter="$wire.initialized && $wire.loadMore()" colspan="100%">
+                        <td x-intersect:enter="$wire.initialized && $wire.loadMore()" colspan="{{ $colCount }}">
                             <x-button color="secondary" light flat loading="loadMore" delay="longer" class="w-full" :text="__('Loading...')" />
                         </td>
                     </tr>
