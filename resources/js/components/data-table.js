@@ -128,7 +128,17 @@ export default function data_table(eloquentEvents = []) {
                 (th) => stored[th.dataset.column] ?? th.offsetWidth,
             );
 
-            ths.forEach((th, i) => (th.style.width = widths[i] + 'px'));
+            // The trailing settings or actions column is set to auto, so
+            // when the table is wider than its columns that column takes the
+            // rest and every dragged width stays exactly as dragged.
+            const last = ths[ths.length - 1];
+            const filler = last.dataset.column ? null : last;
+
+            ths.forEach(
+                (th, i) =>
+                    (th.style.width =
+                        th === filler ? 'auto' : widths[i] + 'px'),
+            );
             table.style.width =
                 widths.reduce((sum, width) => sum + width, 0) + 'px';
             table.classList.remove('table-auto');

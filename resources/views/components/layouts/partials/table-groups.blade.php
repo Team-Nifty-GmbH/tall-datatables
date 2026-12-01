@@ -9,6 +9,7 @@
     'rowActions' => [],
     'showRestoreButton' => false,
     'hasSidebar' => true,
+    'colCount' => 1,
 ])
 @php
     $groups = $this->data['groups'] ?? [];
@@ -22,7 +23,7 @@
         class="dark:bg-secondary-800 cursor-pointer bg-gray-50 hover:bg-gray-100 dark:hover:bg-secondary-700/50 transition-colors"
         wire:click="toggleGroup('{{ $group['key'] }}')"
     >
-        <td colspan="100%" class="border-b border-gray-100 px-3 py-2.5 dark:border-secondary-700/50">
+        <td colspan="{{ $colCount }}" class="border-b border-gray-100 px-3 py-2.5 dark:border-secondary-700/50">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <x-icon
@@ -134,7 +135,7 @@
         {{-- Group pagination --}}
         @if ($group['pagination'] && $group['pagination']['last_page'] > 1)
             <tr wire:key="group-pagination-{{ $group['key'] }}">
-                <td colspan="100%" class="border-b border-gray-100 px-3 py-2 dark:border-secondary-700">
+                <td colspan="{{ $colCount }}" class="border-b border-gray-100 px-3 py-2 dark:border-secondary-700">
                     <div class="flex items-center justify-between text-sm text-gray-500 dark:text-gray-400">
                         <span>
                             {{ __('Showing') }} {{ $group['pagination']['from'] ?? 0 }}
@@ -169,7 +170,7 @@
 {{-- Groups-level pagination --}}
 @if (($this->data['groups_pagination']['last_page'] ?? 1) > 1)
     <tr wire:key="groups-pagination">
-        <td colspan="100%" class="border-b border-gray-100 px-3 py-2 dark:border-secondary-700">
+        <td colspan="{{ $colCount }}" class="border-b border-gray-100 px-3 py-2 dark:border-secondary-700">
             <div class="flex items-center justify-between text-sm text-gray-500 dark:text-gray-400">
                 <span>
                     {{ __('Groups') }}: {{ __('Showing') }}
