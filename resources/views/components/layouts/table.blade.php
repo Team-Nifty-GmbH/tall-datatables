@@ -397,7 +397,7 @@
                     $hasRelevance = $this->hasRelevance;
                     // A colspan past the real column count adds empty columns, and once the
                     // stored widths fix the layout those take the leftover width on the right.
-                    $colCount = 1 + (int) $hasRelevance + count($this->enabledCols) + ($rowActions ? 1 : 0) + ($hasSidebar ? 1 : 0);
+                    $colCount = 1 + (int) $hasRelevance + count($this->enabledCols) + ($rowActions || ($showRestoreButton && $allowSoftDeletes) ? 1 : 0) + ($hasSidebar ? 1 : 0);
                 @endphp
                 @if (! $this->initialized)
                     <tr>
@@ -467,7 +467,7 @@
                 @island(name: 'footer')
                 @php extract($this->getIslandData()); @endphp
                 @php
-                    $colCount = 1 + (int) $this->hasRelevance + count($this->enabledCols) + ($rowActions ? 1 : 0) + ($hasSidebar ? 1 : 0);
+                    $colCount = 1 + (int) $this->hasRelevance + count($this->enabledCols) + ($rowActions || ($showRestoreButton && $allowSoftDeletes) ? 1 : 0) + ($hasSidebar ? 1 : 0);
                 @endphp
                 @if (! empty($this->data['aggregates'] ?? []))
                     @foreach ($this->data['aggregates'] as $name => $aggregate)
@@ -486,7 +486,9 @@
                                     </span>
                                 </td>
                             @endforeach
-                            <td class="border-t border-gray-100 px-3 py-2.5 whitespace-nowrap dark:border-secondary-700/50"></td>
+                            @if ($hasSidebar)
+                                <td class="border-t border-gray-100 px-3 py-2.5 whitespace-nowrap dark:border-secondary-700/50"></td>
+                            @endif
                             @if ($rowActions)
                                 <td class="border-t border-gray-100 px-3 py-2.5 whitespace-nowrap dark:border-secondary-700/50"></td>
                             @endif
