@@ -70,7 +70,8 @@ describe('SchemaInfoCacheReset Command', function (): void {
         Cache::put($cacheKey . '.modelInfo', 'data');
 
         $this->artisan('model-info:cache-reset')
-            ->expectsOutputToContain('Model info cache flushed');
+            ->expectsOutputToContain('Model info cache flushed')
+            ->assertSuccessful();
     });
 
     it('handles clearing when cache is already empty', function (): void {
