@@ -37,7 +37,7 @@ test('datatable renders when mounted as dynamic component via call', function ()
 
     Livewire::component('post-data-table', PostDataTable::class);
 
-    Livewire::test($parent::class)
+    Livewire::test($parent)
         ->assertOk()
         ->call('showChild')
         ->assertSeeLivewire(PostDataTable::class);
@@ -97,7 +97,7 @@ test('datatable renders when saved filter exists and mounted dynamically', funct
     // The permanent filter causes mountStoresSettings() → loadFilter() →
     // loadData() AFTER mount(). This second loadData() must not call
     // skipRender() or the component will never render.
-    Livewire::test($parent::class)
+    Livewire::test($parent)
         ->assertOk()
         ->call('showChild')
         ->assertSeeLivewire(PostDataTable::class);
