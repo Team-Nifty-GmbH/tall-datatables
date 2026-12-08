@@ -5,6 +5,7 @@ use TeamNiftyGmbH\DataTable\Components\DataTableOptions;
 
 describe('DataTableOptions', function (): void {
     beforeEach(function (): void {
+        Livewire::withoutLazyLoading();
         $this->user = createTestUser();
         $this->actingAs($this->user);
     });
