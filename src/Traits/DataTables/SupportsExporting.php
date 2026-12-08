@@ -28,6 +28,11 @@ trait SupportsExporting
     {
         $query = $this->buildSearch();
         $columns = array_filter($columns) ?: $this->enabledCols;
+
+        // Accessor columns live in $appends; without them toArray() leaves the column empty.
+        if ($appends = $this->getAppends()) {
+            $query->afterQuery(fn ($models) => $models->each->append($appends));
+        }
         $basename = class_basename($this->getModel()) . '_' . now()->toDateTimeLocalString('minute');
 
         $formatters = [];
