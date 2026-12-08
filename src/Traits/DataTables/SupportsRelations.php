@@ -331,17 +331,14 @@ trait SupportsRelations
         $this->withCountRelations = [];
 
         foreach (array_merge($this->enabledCols, $this->getReturnKeys()) as $enabledCol) {
-            // Handle _count columns: e.g. 'posts_count' → withCount('posts')
-            if (str_ends_with($enabledCol, '_count')) {
-                $relationName = Str::camel(Str::beforeLast($enabledCol, '_count'));
-
-                if (SchemaInfo::forModel($modelBase)->relation($relationName)) {
-                    $this->withCountRelations[$enabledCol] = $relationName;
-                    $filterable[] = $enabledCol;
-                    $sortable[] = $enabledCol;
-                } else {
-                    $this->enabledCols = array_values(array_diff($this->enabledCols, [$enabledCol]));
-                }
+            // Handle _count columns: e.g. 'posts_count' → withCount('posts').
+            // Without such a relation it is a plain column like 'row_count'.
+            if (str_ends_with($enabledCol, '_count')
+                && SchemaInfo::forModel($modelBase)->relation(Str::camel(Str::beforeLast($enabledCol, '_count')))
+            ) {
+                $this->withCountRelations[$enabledCol] = Str::camel(Str::beforeLast($enabledCol, '_count'));
+                $filterable[] = $enabledCol;
+                $sortable[] = $enabledCol;
 
                 continue;
             }
