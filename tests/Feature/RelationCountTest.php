@@ -1,7 +1,9 @@
 <?php
 
 use Livewire\Livewire;
+use Tests\Fixtures\Livewire\ProductDataTable;
 use Tests\Fixtures\Livewire\UserDataTable;
+use Tests\Fixtures\Models\Product;
 
 beforeEach(function (): void {
     $this->user = createTestUser();
@@ -102,5 +104,31 @@ describe('Relation Count Columns', function (): void {
             $labels = $reflection->invoke($component->instance());
             expect($labels)->toHaveKey('posts_count');
         });
+    });
+});
+
+describe('Plain _count columns', function (): void {
+    it('keeps a real column ending in _count that is no relation', function (): void {
+        Product::query()->create(['name' => 'Widget', 'stock_count' => 7]);
+
+        $component = Livewire::test(ProductDataTable::class)
+            ->set('enabledCols', ['name', 'stock_count'])
+            ->call('loadData');
+
+        expect($component->get('enabledCols'))->toContain('stock_count');
+
+        $row = collect($component->instance()->getDataForTesting()['data'])->firstWhere('name', 'Widget');
+        $count = is_array($row['stock_count'] ?? null) ? $row['stock_count']['raw'] : ($row['stock_count'] ?? null);
+        expect($count)->toBe(7);
+    });
+
+    it('loads a _count column that is neither relation nor column like any unknown column', function (): void {
+        Product::query()->create(['name' => 'Widget']);
+
+        $component = Livewire::test(ProductDataTable::class)
+            ->set('enabledCols', ['name', 'unknown_count'])
+            ->call('loadData');
+
+        expect($component->instance()->getDataForTesting()['total'])->toBe(1);
     });
 });

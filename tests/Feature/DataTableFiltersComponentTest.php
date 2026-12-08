@@ -6,6 +6,7 @@ use Tests\Fixtures\Models\Post;
 
 describe('DataTableFilters Component', function (): void {
     beforeEach(function (): void {
+        Livewire::withoutLazyLoading();
         $this->user = createTestUser();
         $this->actingAs($this->user);
     });

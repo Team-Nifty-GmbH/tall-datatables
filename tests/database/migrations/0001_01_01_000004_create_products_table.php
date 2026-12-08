@@ -16,6 +16,7 @@ return new class() extends Migration
             $table->decimal('price', 10, 2)->default(0);
             $table->decimal('discount', 5, 4)->default(0);
             $table->decimal('quantity', 10, 2)->default(0);
+            $table->unsignedInteger('stock_count')->default(0);
             $table->string('website')->nullable();
             $table->string('image_url')->nullable();
             $table->boolean('is_active')->default(true);
