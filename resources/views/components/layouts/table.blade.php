@@ -208,9 +208,15 @@
                         @endif
                     </tr>
                     @if ($isFilterable && $showFilterInputs)
+                        @php
+                            // The host may let this row float over the table body
+                            // together with the column labels, so the cells mix the
+                            // former half transparent tint into a solid colour.
+                            $filterCellBackground = 'bg-[color-mix(in_oklab,var(--color-gray-50)_50%,var(--color-white))] dark:bg-[color-mix(in_oklab,var(--color-secondary-700)_30%,var(--color-secondary-800))]';
+                        @endphp
                         <template x-for="(rowIndex, i) in textFilterRows" x-bind:key="'filter-row-' + rowIndex">
                             <tr>
-                                <td class="dark:bg-secondary-700/30 border-b border-gray-100 bg-gray-50/50 px-1 py-0 dark:border-secondary-700/50">
+                                <td class="border-b border-gray-100 {{ $filterCellBackground }} px-1 py-0 dark:border-secondary-700/50">
                                     <template x-if="i === 0">
                                         <div class="relative flex items-center justify-center" x-cloak x-show="$wire.selected.length > 0">
                                             <x-button
@@ -256,11 +262,11 @@
                                 </td>
                                 {{-- Alpine cloned this row from its template, so a morph of the template never reaches it. --}}
                                 <template x-if="$wire.hasRelevance">
-                                    <td class="dark:bg-secondary-700/30 border-b border-l border-gray-100 bg-gray-50/50 px-0 py-0 dark:border-secondary-700/50"></td>
+                                    <td class="border-b border-l border-gray-100 {{ $filterCellBackground }} px-0 py-0 dark:border-secondary-700/50"></td>
                                 </template>
                                 <template x-for="col in $wire.enabledCols" x-bind:key="'filter-' + rowIndex + '-' + col">
                                     <td
-                                        class="group/cell dark:bg-secondary-700/30 border-b border-l border-gray-100 bg-gray-50/50 px-0 py-0 dark:border-secondary-700/50"
+                                        class="group/cell border-b border-l border-gray-100 {{ $filterCellBackground }} px-0 py-0 dark:border-secondary-700/50"
                                         x-bind:class="($wire.stickyCols || []).includes(col) ? 'sticky left-0 border-r' : ''"
                                         x-bind:style="($wire.stickyCols || []).includes(col) ? 'z-index: 2' : ''"
                                     >
@@ -341,10 +347,10 @@
                                     </td>
                                 </template>
                                 @if ($rowActions)
-                                    <td class="dark:bg-secondary-700/30 border-b border-gray-100 bg-gray-50/50 dark:border-secondary-700/50"></td>
+                                    <td class="border-b border-gray-100 {{ $filterCellBackground }} dark:border-secondary-700/50"></td>
                                 @endif
                                 @if ($hasSidebar)
-                                    <td class="dark:bg-secondary-700/30 sticky right-0 border-b border-gray-100 bg-gray-50/50 dark:border-secondary-700/50">
+                                    <td class="sticky right-0 border-b border-gray-100 {{ $filterCellBackground }} dark:border-secondary-700/50">
                                         <div class="flex items-center justify-end gap-0.5 px-1">
                                             <template x-if="i === 0">
                                                 <button
