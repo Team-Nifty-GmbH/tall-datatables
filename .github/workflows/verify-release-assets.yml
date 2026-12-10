@@ -7,6 +7,9 @@ name: Verify Release Assets
 #
 # This guard runs on every version tag and every published release, and removes
 # the release and the tag again if the built assets are missing.
+#
+# Tags and releases the Release workflow creates with GITHUB_TOKEN trigger no
+# workflow runs, so the Release workflow dispatches this one explicitly.
 
 on:
   push:
@@ -14,6 +17,12 @@ on:
       - 'v*'
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to verify (e.g. v3.3.14)'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -23,13 +32,13 @@ jobs:
     name: Verify built assets are in the tag
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ github.event.release.tag_name || github.ref_name }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
 
     steps:
       - name: Checkout tag
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name || github.ref_name }}
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
 
       - name: Verify built assets
         id: verify
