@@ -8,6 +8,7 @@ export default function data_table(eloquentEvents = []) {
         _pendingEvents: [],
         _sendingEvents: false,
         _disposers: [],
+        _renders: 0,
 
         get stickyCols() {
             return this.$wire.stickyCols;
@@ -21,6 +22,18 @@ export default function data_table(eloquentEvents = []) {
                     const serverRows = this._computeTextFilterRows();
                     if (serverRows.length < this.textFilterRows.length) {
                         this.textFilterRows = serverRows;
+                    }
+                }),
+            );
+
+            // The widths sit on the cells as inline styles the server never
+            // sent, so a full render of the component morphs them away while
+            // nothing the width effect reads has changed. Counting the morphs
+            // gives that effect a reason to run again.
+            this._disposers.push(
+                window.Livewire.hook('morphed', ({ component }) => {
+                    if (component.id === this.$wire.id) {
+                        this._renders++;
                     }
                 }),
             );
@@ -151,6 +164,7 @@ export default function data_table(eloquentEvents = []) {
             // cells still have to come out of the x-for above them.
             void this.$wire.colWidths;
             void this.$wire.enabledCols;
+            void this._renders;
 
             this.$nextTick(() => this.applyColWidths(table));
         },
