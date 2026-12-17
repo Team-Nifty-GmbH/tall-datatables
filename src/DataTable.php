@@ -1387,6 +1387,15 @@ class DataTable extends Component
         }
 
         $this->skipRender();
+
+        // Livewire bundles calls queued during a slow request into the next one, so one request
+        // can reload several times. renderIsland() appends, which sent every stale render along
+        // (100 rows x 56 cols, bundled 9 times, exhausted 256 MB): keep only the last one.
+        $this->renderedIslandFragments = array_values(array_filter(
+            $this->renderedIslandFragments,
+            fn (string $fragment): bool => ! preg_match('/^<!--\[if FRAGMENT:type=island\|name=(body|footer|badges)\|/', $fragment)
+        ));
+
         $this->renderIsland('body');
         $this->renderIsland('footer');
         $this->renderIsland('badges');
