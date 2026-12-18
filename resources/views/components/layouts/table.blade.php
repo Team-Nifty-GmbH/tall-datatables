@@ -240,7 +240,9 @@
                                                     x-transition:leave-start="scale-100 opacity-100"
                                                     x-transition:leave-end="scale-95 opacity-0"
                                                     style="z-index: 3 "
-                                                    class="mt-1 min-w-48"
+                                                    {{-- Many actions make the menu taller than the room above or below the button, the anchor only flips it, so it scrolls within the larger side instead of being cut off by the window. --}}
+                                                    x-bind:style="showSelectedActions && { maxHeight: (() => { const rect = $refs.selectedActionsButton.getBoundingClientRect(); return Math.max(window.innerHeight - rect.bottom, rect.top) - 16 + 'px'; })() }"
+                                                    class="mt-1 min-w-48 overflow-y-auto"
                                                     x-cloak
                                                 >
                                                     <x-card x-on:click="showSelectedActions = false;">
