@@ -1175,8 +1175,18 @@ trait BuildsQueries
 
     private function applyFallbackSearch(Builder $query, string $search): void
     {
-        $query->where(function (Builder $q) use ($search): void {
+        $schema = SchemaInfo::forModel($this->getModel());
+
+        $query->where(function (Builder $q) use ($search, $schema): void {
             foreach ($this->enabledCols as $col) {
+                // accessors and relation counts are no columns of the table
+                if (
+                    $this->isComputedColumn($col)
+                    || (str_ends_with($col, '_count') && $schema->relation(Str::camel(Str::beforeLast($col, '_count'))))
+                ) {
+                    continue;
+                }
+
                 if (str_contains($col, '.')) {
                     $parts = explode('.', $col);
                     $column = array_pop($parts);

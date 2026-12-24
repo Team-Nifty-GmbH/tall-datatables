@@ -95,3 +95,26 @@ describe('search through a search engine', function (): void {
         expect(array_sum(array_column($data['groups'], 'count')))->toBe(5);
     });
 });
+
+it('searches only in columns the table can filter on', function (): void {
+    createTestPost(['user_id' => $this->user->getKey(), 'title' => 'Alpha', 'content' => 'first']);
+    createTestPost(['user_id' => $this->user->getKey(), 'title' => 'Beta', 'content' => 'second']);
+
+    $component = Livewire::test(Tests\Fixtures\Livewire\AppendsPostDataTable::class)
+        ->set('enabledCols', ['title', 'expensive', 'comments_count'])
+        ->call('loadData');
+
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    $component->set('search', 'Alpha')->call('loadData');
+
+    $rows = collect($queries)->last(fn (string $sql): bool => str_contains($sql, 'from "posts"') && str_contains($sql, 'limit'));
+
+    expect($rows)->toContain('"title" like ?')
+        ->not->toContain('"expensive" like')
+        ->not->toContain('"comments_count" like')
+        ->and(array_column($component->instance()->getDataForTesting()['data'], 'title'))->toBe(['Alpha']);
+});
