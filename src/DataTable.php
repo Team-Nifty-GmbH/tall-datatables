@@ -81,12 +81,6 @@ class DataTable extends Component
 
     public bool $hasInfiniteScroll = false;
 
-    /**
-     * Number of rows select all covers. Kept apart from $data,
-     * which is emptied in dehydrate() and never reaches the client.
-     */
-    public int $wildcardSelectTotal = 0;
-
     public bool $hasNoRedirect = false;
 
     #[Locked]
@@ -154,6 +148,12 @@ class DataTable extends Component
     public bool $userOrderAsc = true;
 
     public string $userOrderBy = '';
+
+    /**
+     * Number of rows select all covers. Kept apart from $data,
+     * which is emptied in dehydrate() and never reaches the client.
+     */
+    public int $wildcardSelectTotal = 0;
 
     public bool $withSoftDeletes = false;
 
