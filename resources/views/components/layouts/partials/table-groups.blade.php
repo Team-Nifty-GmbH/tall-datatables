@@ -25,7 +25,12 @@
     >
         <td colspan="{{ $colCount }}" class="border-b border-gray-100 px-3 py-2.5 dark:border-secondary-700/50">
             <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
+                {{-- The click belongs to the whole row. The button is what the keyboard reaches, its click bubbles up to the row. --}}
+                <button
+                    type="button"
+                    class="flex cursor-pointer items-center gap-2 text-left"
+                    aria-expanded="{{ $group['expanded'] ? 'true' : 'false' }}"
+                >
                     <x-icon
                         name="chevron-right"
                         class="h-4 w-4 transition-transform {{ $group['expanded'] ? 'rotate-90' : '' }}"
@@ -34,7 +39,7 @@
                         {{ $group['label'] }}
                     </span>
                     <x-badge flat color="gray" :text="(string) $group['count']" />
-                </div>
+                </button>
                 @if (! empty($group['aggregates']))
                     <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
                         @foreach ($group['aggregates'] as $type => $values)
@@ -148,6 +153,8 @@
                                 light
                                 sm
                                 icon="chevron-left"
+                                :title="__('Previous')"
+                                :aria-label="__('Previous')"
                                 :disabled="$group['pagination']['current_page'] <= 1"
                                 wire:click="setGroupPage('{{ $group['key'] }}', {{ $group['pagination']['current_page'] - 1 }})"
                             />
@@ -156,6 +163,8 @@
                                 light
                                 sm
                                 icon="chevron-right"
+                                :title="__('Next')"
+                                :aria-label="__('Next')"
                                 :disabled="$group['pagination']['current_page'] >= $group['pagination']['last_page']"
                                 wire:click="setGroupPage('{{ $group['key'] }}', {{ $group['pagination']['current_page'] + 1 }})"
                             />
@@ -183,6 +192,8 @@
                         light
                         sm
                         icon="chevron-left"
+                        :title="__('Previous')"
+                        :aria-label="__('Previous')"
                         :disabled="($this->data['groups_pagination']['current_page'] ?? 1) <= 1"
                         wire:click="setGroupsPage({{ ($this->data['groups_pagination']['current_page'] ?? 1) - 1 }})"
                     />
@@ -191,6 +202,8 @@
                         light
                         sm
                         icon="chevron-right"
+                        :title="__('Next')"
+                        :aria-label="__('Next')"
                         :disabled="($this->data['groups_pagination']['current_page'] ?? 1) >= ($this->data['groups_pagination']['last_page'] ?? 1)"
                         wire:click="setGroupsPage({{ ($this->data['groups_pagination']['current_page'] ?? 1) + 1 }})"
                     />

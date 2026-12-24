@@ -71,6 +71,8 @@
                     sm
                     loading="showSidebar"
                     icon="cog-6-tooth"
+                    :title="__('Table settings')"
+                    :aria-label="__('Table settings')"
                     x-on:click="$wire.showSidebar().then(() => {$tsui.open.slide('data-table-sidebar-' + $wire.id.toLowerCase());})"
                 />
             @endif
@@ -157,6 +159,9 @@
                                     type="button"
                                     class="cursor-pointer rounded-full bg-white/80 p-1 text-gray-600 shadow-sm backdrop-blur-sm transition-colors hover:bg-white hover:text-gray-900 dark:bg-secondary-800/80 dark:text-gray-400 dark:hover:bg-secondary-800 dark:hover:text-gray-200"
                                     x-on:click="actionsOpen = !actionsOpen"
+                                    x-bind:aria-expanded="actionsOpen.toString()"
+                                    title="{{ __('Actions') }}"
+                                    aria-label="{{ __('Actions') }}"
                                 >
                                     <x-icon name="ellipsis-vertical" class="h-5 w-5" />
                                 </button>

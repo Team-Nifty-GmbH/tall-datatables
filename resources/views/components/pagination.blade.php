@@ -46,7 +46,7 @@
         <div>
             <nav
                 class="isolate inline-flex space-x-1 rounded-md"
-                aria-label="Pagination"
+                aria-label="{{ __('Page navigation') }}"
             >
                 <x-button
                     color="secondary"
@@ -56,6 +56,8 @@
                     :disabled="($this->data['current_page'] ?? 1) <= 1"
                     wire:click="gotoPage({{ ($this->data['current_page'] ?? 1) - 1 }})"
                     icon="chevron-left"
+                    :title="__('Previous')"
+                    :aria-label="__('Previous')"
                 />
                 @foreach ($this->data['links'] ?? [] as $link)
                     <x-button
@@ -76,6 +78,8 @@
                     :disabled="($this->data['current_page'] ?? 1) >= ($this->data['last_page'] ?? 1)"
                     wire:click="gotoPage({{ ($this->data['current_page'] ?? 1) + 1 }})"
                     icon="chevron-right"
+                    :title="__('Next')"
+                    :aria-label="__('Next')"
                 />
             </nav>
         </div>
