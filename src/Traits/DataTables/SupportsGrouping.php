@@ -115,7 +115,8 @@ trait SupportsGrouping
 
     protected function loadGroupedData(Builder $query): array
     {
-        $this->groupsPerPage = max($this->groupsPerPage, 1);
+        $this->groupsPerPage = min(max($this->groupsPerPage, 1), $this->maxPerPage());
+        $this->groupPerPage = min($this->groupPerPage, $this->maxPerPage());
         $groupColumn = $this->groupBy;
 
         $groupQuery = $query->clone();

@@ -477,6 +477,45 @@ trait BuildsQueries
         );
     }
 
+    /**
+     * Count the rows of every lane with one query instead of one per lane. Each lane is
+     * compared the way its row query compares it, so the totals stay the same.
+     *
+     * @return array<int|string, int> empty when the query cannot be counted this way
+     */
+    protected function getKanbanLaneTotals(Builder $query, string $kanbanColumn, array $lanes): array
+    {
+        $base = (clone $query)->reorder()->toBase();
+
+        // these read the select list, which the count replaces
+        if (! $lanes || $base->groups || $base->havings || $base->unions || $base->distinct) {
+            return [];
+        }
+
+        $column = $base->getGrammar()->wrap($kanbanColumn);
+        $lanes = array_values($lanes);
+
+        $base->columns = null;
+        $base->bindings['select'] = [];
+
+        foreach ($lanes as $index => $lane) {
+            $base->selectRaw('sum(case when ' . $column . ' = ? then 1 else 0 end) as lane_' . $index, [$lane]);
+        }
+
+        try {
+            $row = (array) $base->first();
+        } catch (QueryException) {
+            return [];
+        }
+
+        $totals = [];
+        foreach ($lanes as $index => $lane) {
+            $totals[$lane] = (int) ($row['lane_' . $index] ?? 0);
+        }
+
+        return $totals;
+    }
+
     protected function getPaginator(LengthAwarePaginator $paginator): LengthAwarePaginator
     {
         return $paginator;
@@ -557,11 +596,14 @@ trait BuildsQueries
                 $allItems = collect();
                 $existingMeta = $this->kanbanLaneMeta;
 
+                $laneTotals = $this->getKanbanLaneTotals($query, $kanbanColumn, $lanes);
+
                 foreach ($lanes as $lane) {
-                    $laneLimit = $existingMeta[$lane]['loaded'] ?? $perLane;
+                    $laneLimit = min((int) ($existingMeta[$lane]['loaded'] ?? $perLane), $this->maxPerPage());
                     $laneQuery = clone $query;
                     $laneItems = $laneQuery->where($kanbanColumn, $lane)->limit($laneLimit)->get();
-                    $laneTotal = (clone $query)->where($kanbanColumn, $lane)->count();
+                    $laneTotal = $laneTotals[$lane]
+                        ?? (clone $query)->where($kanbanColumn, $lane)->count();
 
                     $allItems = $allItems->merge($laneItems);
                     $this->kanbanLaneMeta[$lane] = [

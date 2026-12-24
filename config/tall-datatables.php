@@ -63,6 +63,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Max Rows Per Page
+    |--------------------------------------------------------------------------
+    |
+    | Every row of a page is loaded, formatted and rendered in one request, so a
+    | page has to end somewhere. This caps the rows of a page, the rows of an
+    | opened group, the groups of a page and the cards loaded into a kanban lane.
+    |
+    */
+
+    'max_per_page' => (int) env('TALL_DATATABLES_MAX_PER_PAGE', 1000),
+
+    /*
+    |--------------------------------------------------------------------------
     | Search Route
     |--------------------------------------------------------------------------
     |

@@ -571,6 +571,7 @@ class DataTable extends Component
         $this->dataLoadedThisRequest = true;
         $this->resolvedFormatters = null;
         $this->cachedViewData = null;
+        $this->perPage = min($this->perPage, $this->maxPerPage());
 
         // Islands handle the DOM update — skip the full component re-render
         // to avoid sending 600KB+ of unchanged sidebar/modal HTML.
@@ -596,10 +597,9 @@ class DataTable extends Component
                 'total' => $baseQuery->toBase()->getCountForPagination(),
             ]);
 
-            if ($aggregates = $this->getAggregate($baseQuery)) {
-                $this->data['aggregates'] = ! $this->search
-                    ? $this->formatAggregates($aggregates)
-                    : [];
+            // a search shows no aggregates, so none are computed for it
+            if (! $this->search && ($aggregates = $this->getAggregate($baseQuery))) {
+                $this->data['aggregates'] = $this->formatAggregates($aggregates);
             }
 
             $this->renderIslandsOrPage($useIslands);
@@ -626,10 +626,9 @@ class DataTable extends Component
             $this->selected = ['*'];
         }
 
-        if ($aggregates = $this->getAggregate($baseQuery)) {
-            $this->data['aggregates'] = ! $this->search
-                ? $this->formatAggregates($aggregates)
-                : [];
+        // a search shows no aggregates, so none are computed for it
+        if (! $this->search && ($aggregates = $this->getAggregate($baseQuery))) {
+            $this->data['aggregates'] = $this->formatAggregates($aggregates);
         }
 
         if ($this->data['links'] ?? false) {
@@ -1226,6 +1225,11 @@ class DataTable extends Component
     protected function kanbanLanes(): ?array
     {
         return null;
+    }
+
+    protected function maxPerPage(): int
+    {
+        return max((int) config('tall-datatables.max_per_page', 1000), 1);
     }
 
     protected function kanbanPerLane(): int
