@@ -582,7 +582,8 @@ class DataTable extends Component
             && $this->activeLayout !== 'kanban'
             && $this->islandCacheValid();
 
-        $query = $this->buildSearch();
+        // Groups and lanes are built over all matching rows, a page of search hits is not enough.
+        $query = $this->buildSearch($this->isGrouped() || $this->activeLayout === 'kanban');
         $baseQuery = $query->clone();
 
         if ($this->isGrouped()) {

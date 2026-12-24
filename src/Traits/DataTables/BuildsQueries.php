@@ -370,14 +370,23 @@ trait BuildsQueries
             $this->aggregatableRelationCols[] = $aggregatableRelationCol->alias;
         }
 
-        if ($this->search && method_exists($model, 'search') && ! $unpaginated) {
+        if ($this->search && method_exists($model, 'search')) {
             try {
-                $query = $this->getScoutSearch()->toEloquentBuilder($this->enabledCols, $this->perPage, $this->page);
+                if ($unpaginated) {
+                    // Every hit instead of the page shown, keys only. The engine caps the
+                    // list on its side (Meilisearch: maxTotalHits).
+                    $query = $model::query()->whereKey(
+                        data_get($this->getScoutSearch()->getScoutResults([], 10000, 1), 'ids', [])
+                    );
+                } else {
+                    $query = $this->getScoutSearch()
+                        ->toEloquentBuilder($this->enabledCols, $this->perPage, $this->page);
+                }
             } catch (Throwable) {
                 $query = $model::query();
                 $this->applyFallbackSearch($query, $this->search);
             }
-        } elseif ($this->search && ! $unpaginated) {
+        } elseif ($this->search) {
             $query = $model::query();
             $this->applyFallbackSearch($query, $this->search);
         } else {
