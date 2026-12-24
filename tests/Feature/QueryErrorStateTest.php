@@ -18,7 +18,7 @@ it('does not show the empty state when the query fails', function (): void {
         ->assertDontSee(__('All clear!'))
         ->assertDontSee(__('No data found'))
         ->assertSee(__('The data could not be loaded.'))
-        ->assertSeeHtml('wire:click="loadData"')
+        ->assertSeeHtml('wire:click="loadData()"')
         ->assertDontSee('column_that_is_not_there');
 });
 

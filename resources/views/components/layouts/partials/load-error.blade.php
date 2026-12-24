@@ -5,5 +5,5 @@
     @if (is_string($this->data['error'] ?? null))
         <div class="max-w-full text-center text-xs break-words text-gray-500 dark:text-gray-400">{{ $this->data['error'] }}</div>
     @endif
-    <x-button color="secondary" light sm icon="arrow-path" loading="loadData" :text="__('Try again')" wire:click="loadData" />
+    <x-button color="secondary" light sm icon="arrow-path" loading="loadData" :text="__('Try again')" wire:click="loadData()" />
 </div>
