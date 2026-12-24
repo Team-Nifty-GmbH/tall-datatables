@@ -886,19 +886,31 @@ trait BuildsQueries
         $displayTz = $this->getDisplayTimezone();
         $dbTz = $this->getDatabaseTimezone();
 
+        // A day given without a time stands for the whole day on a date column: as an upper
+        // bound it reaches to its last second, and asked for with '=' it becomes a range.
+        $operator = $filter['operator'] ?? '=';
+        $spansDays = $this->isDateColumn($column) && in_array($operator, ['=', '<=', 'between'], true);
+        $dayEnd = null;
+
         $filter['value'] = collect($filter['value'])
-            ->map(function ($value) use ($column, $displayTz, $dbTz) {
+            ->map(function ($value, $index) use ($column, $displayTz, $dbTz, $operator, $spansDays, &$dayEnd) {
+                $dayOnly = function (Carbon $day) use ($index, $dbTz, $operator, $spansDays, &$dayEnd): string {
+                    $dayEnd = $day->copy()->endOfDay()->setTimezone($dbTz)->format('Y-m-d H:i:s');
+
+                    if ($spansDays && ($operator === '<=' || ($operator === 'between' && $index === 1))) {
+                        return $dayEnd;
+                    }
+
+                    return $day->startOfDay()->setTimezone($dbTz)->format('Y-m-d H:i:s');
+                };
+
                 if (is_string($value) && ! is_numeric($value)) {
                     $dateFormats = ['d.m.Y', 'd/m/Y', 'm/d/Y', 'Y-m-d'];
                     $dateTimeFormats = ['d.m.Y H:i', 'd/m/Y H:i', 'Y-m-d H:i:s', 'd.m.Y H:i:s', 'd/m/Y H:i:s'];
 
                     foreach ($dateFormats as $format) {
                         try {
-                            $date = Carbon::createFromFormat($format, $value, $displayTz)
-                                ->startOfDay()
-                                ->setTimezone($dbTz);
-
-                            return $date->format('Y-m-d H:i:s');
+                            return $dayOnly(Carbon::createFromFormat($format, $value, $displayTz));
                         } catch (InvalidFormatException) {
                             continue;
                         }
@@ -924,7 +936,7 @@ trait BuildsQueries
                             $hasTime = preg_match('/\d{1,2}:\d{2}/', $value);
 
                             if (! $hasTime) {
-                                $date = $date->startOfDay();
+                                return $dayOnly($date);
                             }
 
                             return $date->setTimezone($dbTz)->format('Y-m-d H:i:s');
@@ -969,6 +981,11 @@ trait BuildsQueries
                 }
             })
             ->all();
+
+        if ($spansDays && $operator === '=' && $dayEnd && count($filter['value']) === 1) {
+            $filter['operator'] = 'between';
+            $filter['value'][] = $dayEnd;
+        }
 
         $filter['value'] = count($filter['value']) === 1
             ? $filter['value'][0]
@@ -1185,6 +1202,12 @@ trait BuildsQueries
             }
 
             $filter = $this->parseFilter($aggregatableRelationCol);
+
+            if ($filter['operator'] === 'between' && is_array($filter['value'])) {
+                $builder->havingBetween($filter['column'], $filter['value']);
+
+                continue;
+            }
 
             $builder->having($filter['column'], $filter['operator'], $filter['value']);
         }
