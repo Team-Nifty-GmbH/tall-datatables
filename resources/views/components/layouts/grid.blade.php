@@ -77,6 +77,12 @@
         </div>
     @endif
 
+    @if ($isSelectable && $selectedActions)
+        <div class="flex pb-2">
+            <x-tall-datatables::layouts.partials.selected-actions :selected-actions="$selectedActions" show-count />
+        </div>
+    @endif
+
     <div class="relative">
         <div
             wire:loading.delay.shorter

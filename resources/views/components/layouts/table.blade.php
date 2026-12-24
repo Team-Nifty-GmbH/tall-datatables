@@ -23,6 +23,12 @@
     class="mt-3 flex flex-col"
     x-data="{ showSelectedActions: false }"
 >
+    {{-- The selected actions live in the filter row. A table without that row still lets rows be ticked, so they move up here. --}}
+    @if ($isSelectable && $selectedActions && ! ($hasHead && $isFilterable && $showFilterInputs))
+        <div class="flex pb-2">
+            <x-tall-datatables::layouts.partials.selected-actions :selected-actions="$selectedActions" show-count />
+        </div>
+    @endif
     <div class="relative overflow-x-auto shadow-sm sm:rounded-lg">
         <table class="dark:bg-secondary-800 min-w-full border-collapse bg-white text-sm text-gray-500 dark:text-gray-50"
             x-effect="syncColWidths($el)"
@@ -218,43 +224,7 @@
                             <tr>
                                 <td class="border-b border-gray-100 {{ $filterCellBackground }} px-1 py-0 dark:border-secondary-700/50">
                                     <template x-if="i === 0">
-                                        <div class="relative flex items-center justify-center" x-cloak x-show="$wire.selected.length > 0">
-                                            <x-button
-                                                x-ref="selectedActionsButton"
-                                                color="secondary"
-                                                flat
-                                                sm
-                                                icon="chevron-down"
-                                                x-on:click="showSelectedActions = !showSelectedActions"
-                                            />
-
-                                            <template x-teleport="body">
-                                                <div
-                                                    x-show="showSelectedActions"
-                                                    x-anchor.bottom-start="$refs.selectedActionsButton"
-                                                    x-on:click.outside="showSelectedActions = false"
-                                                    x-transition:enter="transition duration-200 ease-out"
-                                                    x-transition:enter-start="scale-95 opacity-0"
-                                                    x-transition:enter-end="scale-100 opacity-100"
-                                                    x-transition:leave="transition duration-75 ease-in"
-                                                    x-transition:leave-start="scale-100 opacity-100"
-                                                    x-transition:leave-end="scale-95 opacity-0"
-                                                    style="z-index: 3 "
-                                                    {{-- Many actions make the menu taller than the room above or below the button, the anchor only flips it, so it scrolls within the larger side instead of being cut off by the window. --}}
-                                                    x-bind:style="showSelectedActions && { maxHeight: (() => { const rect = $refs.selectedActionsButton.getBoundingClientRect(); return Math.max(window.innerHeight - rect.bottom, rect.top) - 16 + 'px'; })() }"
-                                                    class="mt-1 min-w-48 overflow-y-auto"
-                                                    x-cloak
-                                                >
-                                                    <x-card x-on:click="showSelectedActions = false;">
-                                                        <div class="flex flex-col gap-1.5">
-                                                            @foreach ($selectedActions as $action)
-                                                                {{ $action }}
-                                                            @endforeach
-                                                        </div>
-                                                    </x-card>
-                                                </div>
-                                            </template>
-                                        </div>
+                                        <x-tall-datatables::layouts.partials.selected-actions :selected-actions="$selectedActions" />
                                     </template>
                                     <template x-if="i > 0">
                                         <div class="flex items-center justify-center">
