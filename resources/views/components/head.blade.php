@@ -35,6 +35,11 @@
         <div class="flex-1">
             <x-input
                 type="search"
+                {{-- keeps a saved user name out, see the filter inputs in layouts/table --}}
+                autocomplete="one-time-code"
+                data-1p-ignore
+                data-bwignore
+                data-lpignore="true"
                 icon="magnifying-glass"
                 wire:model.live.debounce.500ms="search"
                 :placeholder="__('Search in :model…', ['model' => __(\Illuminate\Support\Str::plural($modelName))])"

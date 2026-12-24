@@ -137,6 +137,10 @@ class DataTable extends Component
 
     public array $textFilters = [];
 
+    /** Shown columns that only exist in the result, so the filter row offers no input for them. */
+    #[Locked]
+    public array $unfilterableCols = [];
+
     public array $userFilters = [];
 
     public array $userMultiSort = [];
@@ -786,6 +790,10 @@ class DataTable extends Component
     #[Renderless]
     public function setTextFilter(string $col, ?string $value, int $groupIndex = 0, int $valueIndex = 0): void
     {
+        if ($this->isComputedColumn($col)) {
+            return;
+        }
+
         $this->migrateTextFiltersIfNeeded();
 
         if (! isset($this->textFilters[$groupIndex])) {
