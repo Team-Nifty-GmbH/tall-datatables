@@ -60,7 +60,14 @@
                                                     icon="x-mark"
                                                     :title="__('Delete saved filter')"
                                                     :aria-label="__('Delete saved filter')"
-                                                    x-on:click="wire.deleteSavedFilter(filter.id)"
+                                                    x-on:click="
+                                                        $tsui.interaction('dialog')
+                                                            .wireable($wire.__instance.id)
+                                                            .warning({{ \Illuminate\Support\Js::from(__('Delete saved filter')) }}, {{ \Illuminate\Support\Js::from(__('The saved filter will be deleted. This cannot be undone.')) }})
+                                                            .confirm({{ \Illuminate\Support\Js::from(__('Delete')) }}, () => wire.deleteSavedFilter(filter.id))
+                                                            .cancel({{ \Illuminate\Support\Js::from(__('Cancel')) }})
+                                                            .send()
+                                                    "
                                                 />
                                             </div>
                                         </template>
@@ -102,7 +109,14 @@
                                                 x-cloak
                                                 x-show="filter.settings.enabledCols?.length"
                                                 :text="__('Delete column layout')"
-                                                wire:click="$parent.deleteSavedFilterEnabledCols(filter.id)"
+                                                x-on:click="
+                                                    $tsui.interaction('dialog')
+                                                        .wireable($wire.__instance.id)
+                                                        .warning({{ \Illuminate\Support\Js::from(__('Delete column layout')) }}, {{ \Illuminate\Support\Js::from(__('The column layout stored with this filter will be deleted.')) }})
+                                                        .confirm({{ \Illuminate\Support\Js::from(__('Delete')) }}, () => $wire.deleteSavedFilterEnabledCols(filter.id))
+                                                        .cancel({{ \Illuminate\Support\Js::from(__('Cancel')) }})
+                                                        .send()
+                                                "
                                             />
                                             <x-button
                                                 :text="__('Apply')"

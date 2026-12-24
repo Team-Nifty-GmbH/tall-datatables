@@ -43,7 +43,14 @@
             color="secondary"
             light
             loading="resetLayout"
-            x-on:click="resetLayout()"
+            x-on:click="
+                $tsui.interaction('dialog')
+                    .wireable($wire.__instance.id)
+                    .warning({{ \Illuminate\Support\Js::from(__('Reset Layout')) }}, {{ \Illuminate\Support\Js::from(__('Columns, order, widths and filters of this table are reset to the default.')) }})
+                    .confirm({{ \Illuminate\Support\Js::from(__('Reset Layout')) }}, () => resetLayout())
+                    .cancel({{ \Illuminate\Support\Js::from(__('Cancel')) }})
+                    .send()
+            "
             :text="__('Reset Layout')"
         />
         @if($this->canSaveDefaultColumns())
