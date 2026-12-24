@@ -1353,7 +1353,9 @@ trait BuildsQueries
             }
         }
 
-        $query->orderBy($key);
+        // The direction of the last order, so an index on (sort column, key) serves both.
+        // A raw order has none and falls back to ascending.
+        $query->orderBy($key, data_get(end($base->orders), 'direction', 'asc'));
     }
 
     /**

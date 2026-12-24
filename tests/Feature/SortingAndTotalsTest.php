@@ -110,6 +110,13 @@ describe('stable row order', function (): void {
             ->toEndWith('order by "is_published" asc, "posts"."id" asc limit 15 offset 0');
     });
 
+    it('orders the key in the direction of the last sort', function (): void {
+        $component = Livewire::test(PostDataTable::class)->call('loadData')->call('sortTable', 'created_at');
+
+        expect(rowQueryOf($component, 'sortTable', 'created_at'))
+            ->toEndWith('order by "created_at" desc, "posts"."id" desc limit 15 offset 0');
+    });
+
     it('does not repeat the key when it is the sort column already', function (): void {
         $component = Livewire::test(PostDataTable::class)->call('loadData');
 
@@ -135,6 +142,7 @@ describe('stable row order', function (): void {
         $component = Livewire::test(PostDataTable::class)
             ->set('perPage', 2)
             ->call('loadData')
+            ->call('sortTable', 'is_published')
             ->call('sortTable', 'is_published');
 
         $keys = [];
@@ -143,6 +151,8 @@ describe('stable row order', function (): void {
             $keys = array_merge($keys, array_column($component->instance()->getDataForTesting()['data'], 'id'));
         }
 
-        expect($keys)->toBe(Post::query()->orderBy('id')->pluck('id')->all());
+        // all rows share the sort value, so only the key decides, in the direction of the sort
+        expect($component->get('userOrderAsc'))->toBeFalse()
+            ->and($keys)->toBe(Post::query()->orderByDesc('id')->pluck('id')->all());
     });
 });
