@@ -4,7 +4,9 @@
     // loadMore() doubles perPage and stops at 1000, see DataTable::loadMore()
     $capReached = $this->perPage >= 1000;
 @endphp
-@if ($loadedRows < $totalRows && ! $capReached)
+{{-- Groups bring their own pagination and load no flat rows, so there is nothing to load more of. --}}
+@if ($this->isGrouped())
+@elseif ($loadedRows < $totalRows && ! $capReached)
     <div x-intersect:enter="$wire.initialized && $wire.loadMore()" class="w-full">
         <x-button color="secondary" light flat loading="loadMore" delay="longer" class="w-full" :text="__('Load more')" wire:click="loadMore()" />
     </div>

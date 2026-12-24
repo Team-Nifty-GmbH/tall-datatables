@@ -52,6 +52,17 @@ it('says so when the row cap of infinite scroll is reached', function (): void {
         ->toContain(__('Showing the first :count of :total rows. Narrow the search or the filters to see the rest.', ['count' => 1000, 'total' => 1001]));
 });
 
+it('leaves the footer to the group pagination on a grouped table', function (string $table): void {
+    insertPosts(1001, $this->user->getKey());
+
+    $component = Livewire::test($table)->set('hasInfiniteScroll', true)->set('perPage', 1000)->call('setGroupBy', 'is_published');
+
+    expect(footerHtml($component))->not->toContain(__('Load more'))
+        ->not->toContain('Narrow the search or the filters');
+
+    expect(footerHtml($component->set('perPage', 15)->call('loadData')))->not->toContain(__('Load more'));
+})->with([PostDataTable::class, GridPostDataTable::class]);
+
 it('lists the active page size in the per page select', function (): void {
     insertPosts(30, $this->user->getKey());
 
