@@ -710,6 +710,7 @@ class DataTable extends Component
         // Remove empty groups
         if (empty($this->userFilters[$groupIndex])) {
             array_splice($this->userFilters, $groupIndex, 1);
+            $this->dropTextFilterRow($groupIndex);
         }
 
         $this->userFilters = array_values($this->userFilters);
@@ -733,15 +734,11 @@ class DataTable extends Component
             }
         }
 
-        if (isset($this->textFilters[$groupIndex]) && empty($this->textFilters[$groupIndex])) {
-            unset($this->textFilters[$groupIndex]);
-        }
-
         // Remove the userFilters group before re-indexing both arrays
         // to keep textFilters and userFilters indices aligned
         array_splice($this->userFilters, $groupIndex, 1);
         $this->userFilters = array_values($this->userFilters);
-        $this->textFilters = array_values($this->textFilters);
+        $this->dropTextFilterRow($groupIndex);
         $this->cacheState();
         $this->loadData();
     }
@@ -1290,6 +1287,26 @@ class DataTable extends Component
         }
 
         return true;
+    }
+
+    /**
+     * Remove the text filter row of a filter group that is gone and move the rows
+     * behind it up by one, so both lists keep sharing their index.
+     */
+    private function dropTextFilterRow(int $groupIndex): void
+    {
+        $this->migrateTextFiltersIfNeeded();
+
+        $rows = [];
+        foreach ($this->textFilters as $index => $row) {
+            if ($index === $groupIndex) {
+                continue;
+            }
+
+            $rows[$index > $groupIndex ? $index - 1 : $index] = $row;
+        }
+
+        $this->textFilters = $rows;
     }
 
     private function isValidSortColumn(string $col): bool
