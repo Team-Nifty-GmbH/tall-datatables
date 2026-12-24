@@ -306,8 +306,10 @@
                                                 </select>
                                                 <button
                                                     type="button"
-                                                    class="shrink-0 cursor-pointer px-1 text-xs font-bold transition-colors"
-                                                    x-bind:class="negated ? 'text-red-500' : 'text-gray-300 hover:text-gray-500 dark:text-gray-500 dark:hover:text-gray-300'"
+                                                    class="mr-1 shrink-0 cursor-pointer rounded px-1 text-xs font-bold transition-colors"
+                                                    {{-- The sign changes with the state and the active one is filled, colour alone does not tell the two apart. --}}
+                                                    x-bind:class="negated ? 'bg-red-500 text-white dark:bg-red-600' : 'text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300'"
+                                                    x-bind:aria-pressed="negated.toString()"
                                                     x-on:click="
                                                         negated = !negated;
                                                         let sel = $el.parentElement.querySelector('select');
@@ -315,10 +317,10 @@
                                                             $wire.setTextFilter(col, (negated ? '!' : '') + sel.value, rowIndex);
                                                         }
                                                     "
-                                                    title="{{ __('Negate filter') }}"
-                                                >
-                                                    !=
-                                                </button>
+                                                    aria-label="{{ __('Negate filter') }}"
+                                                    x-bind:title="negated ? {{ \Illuminate\Support\Js::from(__('Is not')) }} : {{ \Illuminate\Support\Js::from(__('Is')) }}"
+                                                    x-text="negated ? '≠' : '='"
+                                                ></button>
                                             </div>
                                         </template>
                                     </td>
