@@ -4,7 +4,10 @@ namespace TeamNiftyGmbH\DataTable\Traits\DataTables;
 
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
 use Livewire\Attributes\Renderless;
+use ReflectionMethod;
+use TeamNiftyGmbH\DataTable\DataTable;
 use TeamNiftyGmbH\DataTable\Helpers\SchemaInfo;
 
 trait SupportsGrouping
@@ -131,7 +134,27 @@ trait SupportsGrouping
         $totalGroups = $groupQuery->clone()->toBase()->getCountForPagination();
 
         $offset = ($this->currentGroupsPage - 1) * $this->groupsPerPage;
-        $groupData = $groupQuery->skip($offset)->take($this->groupsPerPage)->get();
+        $groupQuery->skip($offset)->take($this->groupsPerPage);
+
+        // The aggregates of all groups come with the groups themselves instead of one
+        // query per group and aggregate, unless a table computes its aggregates itself.
+        $aggregateEntries = $this->canAggregateInOneQuery($query)
+            && (new ReflectionMethod($this, 'getAggregate'))->getDeclaringClass()->getName() === DataTable::class
+                ? $this->aggregateEntries()
+                : [];
+        $groupData = null;
+
+        if ($aggregateEntries) {
+            try {
+                $groupData = $groupQuery->clone()
+                    ->selectRaw(implode(', ', $this->aggregateSelects($query, $aggregateEntries)))
+                    ->get();
+            } catch (QueryException) {
+                $aggregateEntries = [];
+            }
+        }
+
+        $groupData ??= $groupQuery->get();
 
         $groups = [];
 
@@ -153,7 +176,9 @@ trait SupportsGrouping
             ];
 
             if (! empty($this->aggregatableCols)) {
-                $aggregates = $this->getAggregate($query->clone()->where($groupColumn, $value));
+                $aggregates = $aggregateEntries
+                    ? $this->readAggregates($aggregateEntries, $groupRow->getAttributes())
+                    : $this->getAggregate($query->clone()->where($groupColumn, $value));
                 $groupInfo['aggregates'] = $aggregates ? $this->formatAggregates($aggregates) : [];
             }
 

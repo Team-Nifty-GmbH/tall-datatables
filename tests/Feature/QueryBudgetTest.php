@@ -108,6 +108,79 @@ describe('aggregates', function (): void {
     });
 });
 
+describe('aggregates in one statement', function (): void {
+    beforeEach(function (): void {
+        $this->other = createTestUser();
+
+        foreach ([[10, $this->user], [20, $this->user], [30, $this->other], [null, $this->other]] as [$price, $owner]) {
+            createTestPost(['user_id' => $owner->getKey(), 'title' => 'Priced ' . $price, 'price' => $price]);
+        }
+
+        $this->picked = ['sum' => ['price'], 'avg' => ['price'], 'min' => ['price'], 'max' => ['price'], 'count' => ['price']];
+    });
+
+    it('reads all footer aggregates with one query', function (): void {
+        $component = Livewire::test(PostDataTable::class)
+            ->set('aggregatableCols', $this->picked)
+            ->call('loadData');
+
+        $queries = postQueriesOf($component, 'loadData');
+        $aggregates = (new ReflectionMethod($component->instance(), 'getAggregate'))
+            ->invoke($component->instance(), Tests\Fixtures\Models\Post::query());
+
+        expect(aggregateQueries($queries))->toHaveCount(1)
+            ->and($aggregates)->toEqual([
+                'sum' => ['price' => 60],
+                'avg' => ['price' => 20],
+                'min' => ['price' => 10],
+                'max' => ['price' => 30],
+                'count' => ['price' => 3],
+            ])
+            ->and($aggregates['count']['price'])->toBeInt();
+    });
+
+    it('returns the same values as asking for each aggregate', function (): void {
+        $instance = Livewire::test(PostDataTable::class)
+            ->set('aggregatableCols', $this->picked)
+            ->call('loadData')
+            ->instance();
+
+        $aggregates = (new ReflectionMethod($instance, 'getAggregate'))
+            ->invoke($instance, Tests\Fixtures\Models\Post::query()->where('price', '>', 1000));
+
+        $empty = Tests\Fixtures\Models\Post::query()->where('price', '>', 1000);
+
+        expect($aggregates)->toBe([
+            'sum' => ['price' => $empty->sum('posts.price')],
+            'avg' => ['price' => $empty->avg('posts.price')],
+            'min' => ['price' => $empty->min('posts.price')],
+            'max' => ['price' => $empty->max('posts.price')],
+            'count' => ['price' => $empty->count('posts.price')],
+        ]);
+    });
+
+    it('reads the aggregates of all groups with the groups', function (): void {
+        $component = Livewire::test(PostDataTable::class)
+            ->set('aggregatableCols', $this->picked)
+            ->call('loadData');
+
+        $queries = postQueriesOf($component, 'setGroupBy', 'user_id');
+        $groups = collect($component->instance()->getDataForTesting()['groups'])->keyBy('value');
+
+        $raw = fn (mixed $value): mixed => is_array($value) ? $value['raw'] : $value;
+
+        // one for the groups and one for the footer
+        expect(aggregateQueries($queries))->toHaveCount(2)
+            ->and($raw($groups[$this->user->getKey()]['aggregates']['sum']['price']))->toEqual(30)
+            ->and($raw($groups[$this->user->getKey()]['aggregates']['avg']['price']))->toEqual(15)
+            ->and($raw($groups[$this->user->getKey()]['aggregates']['count']['price']))->toEqual(2)
+            ->and($raw($groups[$this->other->getKey()]['aggregates']['sum']['price']))->toEqual(30)
+            ->and($raw($groups[$this->other->getKey()]['aggregates']['min']['price']))->toEqual(30)
+            ->and($raw($groups[$this->other->getKey()]['aggregates']['max']['price']))->toEqual(30)
+            ->and($raw($groups[$this->other->getKey()]['aggregates']['count']['price']))->toEqual(1);
+    });
+});
+
 describe('kanban', function (): void {
     it('counts all lanes with one query', function (): void {
         foreach (range(1, 4) as $number) {
