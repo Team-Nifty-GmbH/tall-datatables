@@ -13,6 +13,5 @@ it('signals the negate state by more than colour', function (): void {
         ->call('loadData')
         ->assertSeeHtml('x-bind:aria-pressed="negated.toString()"')
         ->assertSeeHtml('x-text="negated ? \'≠\' : \'=\'"')
-        ->assertSee(__('Is not'))
-        ->assertSee(__('Is'));
+        ->assertSeeHtml('aria-label="' . e(__('Negate filter')) . '"');
 });

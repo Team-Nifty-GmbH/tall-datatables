@@ -342,8 +342,8 @@
                                                             $wire.setTextFilter(col, (negated ? '!' : '') + sel.value, rowIndex);
                                                         }
                                                     "
+                                                    title="{{ __('Negate filter') }}"
                                                     aria-label="{{ __('Negate filter') }}"
-                                                    x-bind:title="negated ? {{ \Illuminate\Support\Js::from(__('Is not')) }} : {{ \Illuminate\Support\Js::from(__('Is')) }}"
                                                     x-text="negated ? '≠' : '='"
                                                 ></button>
                                             </div>
