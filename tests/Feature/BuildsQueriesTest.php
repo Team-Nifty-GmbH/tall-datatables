@@ -2432,37 +2432,41 @@ describe('isDateColumn with explicit formatter cast', function (): void {
     it('detects date formatter as date column', function (): void {
         $component = Livewire::test(Tests\Fixtures\Livewire\DateFormatterPostDataTable::class);
 
-        $component->call('setTextFilter', 'date_col', '01.01.2024');
+        // none of these columns exists in the table, so only the parsing is of interest
+        $parsed = (new ReflectionMethod($component->instance(), 'parseTextFilterValue'))
+            ->invoke($component->instance(), '01.01.2024', 'date_col');
 
-        $userFilters = $component->get('userFilters');
-        expect($userFilters[0][0]['value'])->toBe('2024-01-01%');
+        expect($parsed['value'])->toBe('2024-01-01%');
     });
 
     it('detects datetime formatter as date column', function (): void {
         $component = Livewire::test(Tests\Fixtures\Livewire\DateFormatterPostDataTable::class);
 
-        $component->call('setTextFilter', 'datetime_col', '01.01.2024');
+        // none of these columns exists in the table, so only the parsing is of interest
+        $parsed = (new ReflectionMethod($component->instance(), 'parseTextFilterValue'))
+            ->invoke($component->instance(), '01.01.2024', 'datetime_col');
 
-        $userFilters = $component->get('userFilters');
-        expect($userFilters[0][0]['value'])->toBe('2024-01-01%');
+        expect($parsed['value'])->toBe('2024-01-01%');
     });
 
     it('detects immutable_date formatter as date column', function (): void {
         $component = Livewire::test(Tests\Fixtures\Livewire\DateFormatterPostDataTable::class);
 
-        $component->call('setTextFilter', 'immutable_date_col', '01.01.2024');
+        // none of these columns exists in the table, so only the parsing is of interest
+        $parsed = (new ReflectionMethod($component->instance(), 'parseTextFilterValue'))
+            ->invoke($component->instance(), '01.01.2024', 'immutable_date_col');
 
-        $userFilters = $component->get('userFilters');
-        expect($userFilters[0][0]['value'])->toBe('2024-01-01%');
+        expect($parsed['value'])->toBe('2024-01-01%');
     });
 
     it('detects immutable_datetime formatter as date column', function (): void {
         $component = Livewire::test(Tests\Fixtures\Livewire\DateFormatterPostDataTable::class);
 
-        $component->call('setTextFilter', 'immutable_dt_col', '01.01.2024');
+        // none of these columns exists in the table, so only the parsing is of interest
+        $parsed = (new ReflectionMethod($component->instance(), 'parseTextFilterValue'))
+            ->invoke($component->instance(), '01.01.2024', 'immutable_dt_col');
 
-        $userFilters = $component->get('userFilters');
-        expect($userFilters[0][0]['value'])->toBe('2024-01-01%');
+        expect($parsed['value'])->toBe('2024-01-01%');
     });
 });
 

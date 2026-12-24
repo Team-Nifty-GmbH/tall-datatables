@@ -272,12 +272,17 @@
                                         x-bind:class="($wire.stickyCols || []).includes(col) ? 'sticky left-0 border-r' : ''"
                                         x-bind:style="($wire.stickyCols || []).includes(col) ? 'z-index: 2' : ''"
                                     >
-                                        <template x-if="!($wire.filterValueLists || {})[col]">
+                                        <template x-if="!($wire.filterValueLists || {})[col] && !($wire.unfilterableCols || []).includes(col)">
                                             <div>
                                                 <template x-for="(_, vi) in Array.from({length: getInputCount(rowIndex, col)})" x-bind:key="'vi-' + vi">
                                                     <div class="flex items-center" x-bind:class="vi > 0 && 'border-t border-gray-100 dark:border-secondary-700/50'">
+                                                        {{-- With a password input anywhere on the page, Chrome fills the saved user name into the text input before it and ignores autocomplete="off". It leaves one time codes alone, the data attributes keep password managers from offering one. --}}
                                                         <input
                                                             type="search"
+                                                            autocomplete="one-time-code"
+                                                            data-1p-ignore
+                                                            data-bwignore
+                                                            data-lpignore="true"
                                                             class="min-w-0 flex-1 border-0 bg-transparent px-3 py-1 text-sm text-gray-600 placeholder-gray-300 outline-none focus:ring-0 dark:text-gray-300 dark:placeholder-gray-600"
                                                             x-bind:placeholder="vi === 0 ? '…' : '{{ __('and') }}…'"
                                                             x-init="$el.value = getTextFilterValue(rowIndex, col, vi)"
@@ -307,7 +312,7 @@
                                                 </template>
                                             </div>
                                         </template>
-                                        <template x-if="($wire.filterValueLists || {})[col]">
+                                        <template x-if="($wire.filterValueLists || {})[col] && !($wire.unfilterableCols || []).includes(col)">
                                             <div
                                                 x-data="{
                                                     negated: ((($wire.textFilters || {})[rowIndex] || {})[col] || '').toString().startsWith('!'),

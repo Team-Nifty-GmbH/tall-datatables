@@ -404,6 +404,7 @@ trait BuildsQueries
         $this->getRelationTableCols();
 
         $this->enabledCols = $enabledCols;
+        $this->unfilterableCols = array_values(array_filter($enabledCols, $this->isComputedColumn(...)));
         $this->formatters = array_merge($formatters, $this->formatters);
 
         $this->applyEagerLoadsWithRelationLimit($query, $with);
@@ -728,6 +729,30 @@ trait BuildsQueries
         );
     }
 
+    /**
+     * Whether a column of the table itself is no database column: an accessor, a select alias or
+     * a value added per row. A where clause cannot reach those, it only answers with an SQL error.
+     */
+    protected function isComputedColumn(string $column): bool
+    {
+        // a path into a json column (data->key) is as filterable as the column itself
+        $column = Str::before($column, '->');
+
+        if (str_contains($column, '.')
+            || in_array($column, array_column($this->getAggregatableRelationCols(), 'alias'), true)
+        ) {
+            return false;
+        }
+
+        $schema = SchemaInfo::forModel($this->getModel());
+
+        if (str_ends_with($column, '_count') && $schema->relation(Str::camel(Str::beforeLast($column, '_count')))) {
+            return false;
+        }
+
+        return data_get($schema->attribute($column), 'virtual', true);
+    }
+
     protected function isHiddenColumn(string $column): bool
     {
         $model = $this->getModel();
@@ -979,7 +1004,7 @@ trait BuildsQueries
                 default => null,
             };
 
-            if (is_string($column) && $this->isHiddenColumn($column)) {
+            if (is_string($column) && ($this->isHiddenColumn($column) || $this->isComputedColumn($column))) {
                 unset($filters[$key]);
             } elseif (is_array($filter) && is_null($column)) {
                 $filters[$key] = $this->withoutHiddenFilters($filter);
