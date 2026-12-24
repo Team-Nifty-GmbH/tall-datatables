@@ -362,7 +362,6 @@ trait BuildsQueries
     protected function buildSearch(bool $unpaginated = false): Builder
     {
         $this->removeHiddenColumns();
-        $this->removeComputedFilters();
 
         /** @var Model $model */
         $model = $this->getModel();
@@ -401,6 +400,9 @@ trait BuildsQueries
             $formatters,
             $enabledCols,
         ] = $this->constructWith();
+
+        // reads filters of the old format, which needs the value lists
+        $this->removeComputedFilters();
 
         $this->getRelationTableCols();
 
@@ -1011,7 +1013,22 @@ trait BuildsQueries
             return;
         }
 
-        $this->userFilters = array_values(array_filter($this->userFilters));
+        $this->userFilters = array_filter($this->userFilters);
+
+        // both are matched by row, so a dropped row has to go from both
+        if (array_filter($this->textFilters, is_array(...))) {
+            $textFilters = [];
+
+            foreach (array_keys($this->userFilters) as $row => $groupIndex) {
+                if ($this->textFilters[$groupIndex] ?? []) {
+                    $textFilters[$row] = $this->textFilters[$groupIndex];
+                }
+            }
+
+            $this->textFilters = $textFilters;
+        }
+
+        $this->userFilters = array_values($this->userFilters);
         $labels = $this->getColLabels();
 
         $this->toast()

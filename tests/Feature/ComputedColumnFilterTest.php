@@ -91,3 +91,40 @@ it('drops a computed column from every stored filter shape', function (array $us
     'text filters of the old format' => [['text' => ['has_content' => 'someone@example.com']]],
     'column as key' => [[['has_content' => 'someone@example.com']]],
 ]);
+
+it('reads a value list column of the old filter format as an exact value', function (): void {
+    // On the first load the value lists are only known once the columns are resolved.
+    $component = Livewire::test(PostDataTable::class);
+    $table = new class() extends PostDataTable
+    {
+        public function filtersAfterFirstSearch(array $userFilters): array
+        {
+            $this->userFilters = $userFilters;
+            $this->buildSearch();
+
+            return $this->userFilters;
+        }
+    };
+    $table->enabledCols = $component->get('enabledCols');
+
+    expect($table->filtersAfterFirstSearch(['text' => ['is_published' => '!1']]))
+        ->toHaveCount(1)
+        ->and(data_get($table->userFilters, '0.0.operator'))->toBe('!=')
+        ->and(data_get($table->userFilters, '0.0.value'))->toEqual(1);
+});
+
+it('keeps text and user filters on the same row when a whole row is dropped', function (): void {
+    $component = Livewire::test(ComputedColumnPostDataTable::class)
+        ->call('loadFilter', [
+            'textFilters' => [['has_content' => 'x'], ['title' => 'Without']],
+            'userFilters' => [
+                [['column' => 'has_content', 'operator' => 'like', 'value' => '%x%', 'source' => 'text']],
+                [['column' => 'title', 'operator' => 'like', 'value' => '%Without%', 'source' => 'text']],
+            ],
+        ])
+        ->assertSet('textFilters', [['title' => 'Without']])
+        ->call('removeFilterGroup', 0)
+        ->assertSet('textFilters', []);
+
+    expect($component->get('userFilters'))->toBe([]);
+});
