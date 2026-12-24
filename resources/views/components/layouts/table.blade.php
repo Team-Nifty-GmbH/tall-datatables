@@ -386,6 +386,12 @@
                     <tr>
                         <td colspan="{{ $colCount }}" class="h-24 w-24 p-8"></td>
                     </tr>
+                @elseif ($this->data['error'] ?? false)
+                    <tr>
+                        <td colspan="{{ $colCount }}" class="p-8">
+                            <x-tall-datatables::layouts.partials.load-error />
+                        </td>
+                    </tr>
                 @elseif ($this->isGrouped())
                     @if (empty($this->data['groups'] ?? []))
                         <tr>

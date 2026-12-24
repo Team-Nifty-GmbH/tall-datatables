@@ -100,6 +100,10 @@
         @php extract($this->getIslandData()); @endphp
         @if (! $this->initialized)
             <div class="h-24 w-full p-8"></div>
+        @elseif ($this->data['error'] ?? false)
+            <div class="w-full p-8">
+                <x-tall-datatables::layouts.partials.load-error />
+            </div>
         @elseif (empty($this->data['data'] ?? []))
             <div class="h-24 w-full p-8">
                 <div class="flex w-full flex-col items-center dark:text-gray-50">

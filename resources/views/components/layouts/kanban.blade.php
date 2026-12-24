@@ -104,7 +104,11 @@
             });
         @endphp
 
-        @if (empty($records))
+        @if ($this->data['error'] ?? false)
+            <div class="w-full p-8">
+                <x-tall-datatables::layouts.partials.load-error />
+            </div>
+        @elseif (empty($records))
             <div class="flex min-h-48 items-center justify-center py-12">
                 <div class="text-center">
                     <div class="text-5xl">

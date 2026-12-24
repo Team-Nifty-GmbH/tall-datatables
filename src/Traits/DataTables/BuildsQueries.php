@@ -578,9 +578,12 @@ trait BuildsQueries
                 );
             }
         } catch (QueryException $e) {
-            $this->toast()->error($e->getMessage())->send();
+            // The message carries the statement, the connection and the database name:
+            // that belongs into the log, the user only learns that loading failed.
+            report($e);
+            $this->toast()->error(__('The data could not be loaded.'))->send();
 
-            return [];
+            return ['error' => config('app.debug') ? $e->getMessage() : true];
         }
         $result = $this->getPaginator($result);
         $resultCollection = $result->getCollection();
