@@ -11,7 +11,7 @@
         />
         <div class="flex flex-col items-center justify-center text-xs text-gray-500 dark:text-gray-400">
             <span>{{ __('Page :page of :pages', ['page' => $this->data['current_page'] ?? 1, 'pages' => $this->data['last_page'] ?? 1]) }}</span>
-            <span>{{ $this->data['total'] ?? 0 }} {{ __('results') }}</span>
+            <span>{{ $this->data['from'] ?? 0 }} {{ __('to') }} {{ $this->data['to'] ?? 0 }} {{ __('of') }} {{ $this->data['total'] ?? 0 }}</span>
         </div>
         <x-button
             color="secondary"

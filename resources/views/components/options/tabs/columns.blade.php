@@ -78,7 +78,7 @@
     <div
         class="pt-3 text-sm font-medium text-gray-700 dark:text-gray-50"
     >
-        <nav class="flex items-center overflow-x-auto" aria-label="Breadcrumb">
+        <nav class="flex items-center overflow-x-auto" aria-label="{{ __('Breadcrumb') }}">
             <ol class="flex items-center gap-1 text-sm">
                 <li>
                     <x-button
