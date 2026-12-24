@@ -2,6 +2,7 @@
 
 namespace TeamNiftyGmbH\DataTable\Traits\DataTables;
 
+use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Renderless;
 use TeamNiftyGmbH\DataTable\Helpers\SchemaInfo;
@@ -135,6 +136,7 @@ trait SupportsGrouping
 
         foreach ($groupData as $groupRow) {
             $value = $groupRow->{$groupColumn};
+            $value = $value instanceof BackedEnum ? $value->value : $value;
             $groupKey = $this->getGroupKey($value);
             $isExpanded = in_array($groupKey, $this->expandedGroups);
 
