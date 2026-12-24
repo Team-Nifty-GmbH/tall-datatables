@@ -191,7 +191,7 @@
                                     @if ($rowActions)
                                         <div
                                             x-on:click.stop
-                                            class="absolute top-1 z-10 opacity-0 transition-opacity group-hover:opacity-100"
+                                            class="absolute top-1 z-10 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100"
                                             style="right: 4px"
                                             x-bind:class="actionsOpen && 'opacity-100!'"
                                         >

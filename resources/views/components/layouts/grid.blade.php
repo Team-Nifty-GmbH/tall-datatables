@@ -133,10 +133,9 @@
                         @if ($isSelectable)
                             <div
                                 x-on:click.stop
-                                x-show="hover"
-                                x-cloak
-                                x-transition.opacity.duration.150ms
-                                class="absolute top-2 left-2 z-10"
+                                {{-- Hover does not exist on a touch screen and a tap opens the card, so the box also shows on coarse pointers, on keyboard focus and as soon as anything is selected. --}}
+                                class="absolute top-2 left-2 z-10 opacity-0 transition-opacity duration-150 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100"
+                                x-bind:class="(hover || $wire.selected.length > 0) && 'opacity-100!'"
                                 {{ $selectAttributes }}
                             >
                                 @php $recordKey = json_encode($record[$modelKeyName] ?? $index); @endphp
@@ -153,10 +152,8 @@
                         @if ($rowActions || ($showRestoreButton && $allowSoftDeletes))
                             <div
                                 x-on:click.stop
-                                x-show="hover || actionsOpen"
-                                x-cloak
-                                x-transition.opacity.duration.150ms
-                                class="absolute top-2 right-2 z-20"
+                                class="absolute top-2 right-2 z-20 opacity-0 transition-opacity duration-150 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100"
+                                x-bind:class="(hover || actionsOpen) && 'opacity-100!'"
                             >
                                 <button
                                     type="button"

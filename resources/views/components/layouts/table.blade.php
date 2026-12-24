@@ -137,7 +137,7 @@
                                     @if ($hasStickyCols)
                                         <button
                                             type="button"
-                                            class="h-3.5 w-3.5 shrink-0 cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+                                            class="h-3.5 w-3.5 shrink-0 cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100 transition-opacity"
                                             x-bind:class="($wire.stickyCols || []).includes(col) && 'opacity-100!'"
                                             x-bind:aria-pressed="($wire.stickyCols || []).includes(col).toString()"
                                             aria-label="{{ __('Pin column') }}"
