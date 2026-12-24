@@ -31,6 +31,9 @@ use Throwable;
 
 trait BuildsQueries
 {
+    /** @internal Set for the one addFilter() call that receives a filter parseFilter() already converted */
+    private bool $filterIsParsed = false;
+
     /**
      * Apply server-side formatting to enabled columns using the FormatterRegistry.
      *
@@ -45,6 +48,9 @@ trait BuildsQueries
      */
     protected function addFilter(Builder $query, string|int $type, array|string $filter): void
     {
+        $parsed = $this->filterIsParsed;
+        $this->filterIsParsed = false;
+
         // Handle simple key-value filters like ['column_name' => 'value']
         if (is_string($filter)) {
             $filter = [
@@ -61,7 +67,9 @@ trait BuildsQueries
             return;
         }
 
-        $filter = $this->parseFilter($filter);
+        if (! $parsed) {
+            $filter = $this->parseFilter($filter);
+        }
 
         // Count columns (verified in constructWith) → has() / doesntHave() query
         if (! is_string($type) && $this->isCountColumn($filter['column'] ?? '')) {
@@ -127,7 +135,7 @@ trait BuildsQueries
 
                             $subQuery->whereDoesntHave($relation)
                                 ->orWhereHas($relation, function (Builder $relationQuery) use ($type, $filter) {
-                                    $this->addFilter($relationQuery, $type, $filter);
+                                    $this->addParsedFilter($relationQuery, $type, $filter);
 
                                     return $relationQuery;
                                 });
@@ -141,7 +149,7 @@ trait BuildsQueries
                     try {
                         $query->whereDoesntHave($filter['relation'], function (Builder $subQuery) use ($type, $filter) {
                             unset($filter['relation']);
-                            $this->addFilter($subQuery, $type, $filter);
+                            $this->addParsedFilter($subQuery, $type, $filter);
 
                             return $subQuery;
                         });
@@ -155,7 +163,7 @@ trait BuildsQueries
                             unset($filter['relation']);
 
                             if ($values === null) {
-                                $this->addFilter($subQuery, $type, $filter);
+                                $this->addParsedFilter($subQuery, $type, $filter);
 
                                 return $subQuery;
                             }
@@ -163,7 +171,7 @@ trait BuildsQueries
                             $subQuery->where(function (Builder $anyValue) use ($type, $filter, $values): void {
                                 foreach ($values as $value) {
                                     $anyValue->orWhere(function (Builder $oneValue) use ($type, $filter, $value): void {
-                                        $this->addFilter($oneValue, $type, ['value' => $value] + $filter);
+                                        $this->addParsedFilter($oneValue, $type, ['value' => $value] + $filter);
                                     });
                                 }
                             });
@@ -1171,6 +1179,16 @@ trait BuildsQueries
         }
 
         return $filters;
+    }
+
+    /**
+     * Add a filter to a relation subquery. Its values went through parseFilter() with the
+     * relation column already, a second pass would shift dates between the timezones again.
+     */
+    private function addParsedFilter(Builder $query, string|int $type, array $filter): void
+    {
+        $this->filterIsParsed = true;
+        $this->addFilter($query, $type, $filter);
     }
 
     private function applyFallbackSearch(Builder $query, string $search): void

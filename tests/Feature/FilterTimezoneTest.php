@@ -185,3 +185,33 @@ describe('Date filter without a time', function (): void {
             ->toBe(['Day before', 'Late evening', 'Noon']);
     });
 });
+
+describe('Whole day filter on a relation column', function (): void {
+    beforeEach(function (): void {
+        // 23:30 in Berlin on the 14th, 23:30 in Berlin on the 15th, 00:30 in Berlin on the 16th
+        foreach ([
+            'Day before' => '2024-01-14 22:30:00',
+            'Late evening' => '2024-01-15 22:30:00',
+            'Past midnight' => '2024-01-15 23:30:00',
+        ] as $title => $createdAt) {
+            createTestPost([
+                'user_id' => createTestUser(['created_at' => $createdAt])->getKey(),
+                'title' => $title,
+            ]);
+        }
+    });
+
+    it('covers the day in the display timezone', function (string $operator, array $titles): void {
+        $component = Livewire::test(TimezonePostDataTable::class)
+            ->set('userFilters', [
+                [['column' => 'user.created_at', 'operator' => $operator, 'value' => '15.01.2024']],
+            ])
+            ->call('loadData');
+
+        expect(collect($component->instance()->getDataForTesting()['data'])->pluck('title')->sort()->values()->all())
+            ->toBe($titles);
+    })->with([
+        ['=', ['Late evening']],
+        ['<=', ['Day before', 'Late evening']],
+    ]);
+});
