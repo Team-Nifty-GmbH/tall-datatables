@@ -4,7 +4,7 @@
 ])
 @php
     $selectedCount = <<<'JS'
-        ($wire.selected.includes('*') ? Math.max((($wire.data || {}).total || 0) - $wire.wildcardSelectExcluded.length, 0) : $wire.selected.length)
+        ($wire.selected.includes('*') ? Math.max($wire.wildcardSelectTotal - $wire.wildcardSelectExcluded.length, 0) : $wire.selected.length)
     JS;
     $selectedCountLabel = \Illuminate\Support\Js::from(__(':count selected')) . ".replace(':count', " . trim($selectedCount) . ')';
 @endphp
