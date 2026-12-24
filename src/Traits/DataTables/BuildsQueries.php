@@ -458,7 +458,11 @@ trait BuildsQueries
 
         $this->applySessionFilter($query);
 
-        return $this->applyFilters($query);
+        $query = $this->applyFilters($query);
+
+        $this->applyOrderTiebreaker($query);
+
+        return $query;
     }
 
     protected function getIsSearchable(): bool
@@ -1298,6 +1302,9 @@ trait BuildsQueries
 
                 $sessionFilter->store();
             }
+        } else {
+            // the stored filter is gone (expired or flushed), so its name goes with it
+            $this->sessionFilter = [];
         }
     }
 
@@ -1314,15 +1321,44 @@ trait BuildsQueries
             $orderAsc = $this->orderAsc;
         }
 
-        if ($orderBy || ! $this->isSortable()) {
+        $multiSort = array_filter(
+            $this->userMultiSort,
+            fn (array $sort): bool => $this->isValidSortColumn($sort['column'])
+        );
+
+        // The newest first default would stay in front of a column that was added as the
+        // first sort, which then changes nothing.
+        if ($orderBy || (! $this->isSortable() && ! $multiSort)) {
             $this->applyOrderBy($query, $orderBy, $orderAsc);
         }
 
-        foreach ($this->userMultiSort as $sort) {
-            if ($this->isValidSortColumn($sort['column'])) {
-                $this->applyOrderBy($query, $sort['column'], $sort['asc']);
+        foreach ($multiSort as $sort) {
+            $this->applyOrderBy($query, $sort['column'], $sort['asc']);
+        }
+    }
+
+    /**
+     * Rows with equal sort values have no defined order, so pages and chunked exports
+     * could repeat one row and skip another. The key as the last order settles it.
+     */
+    private function applyOrderTiebreaker(Builder $query): void
+    {
+        $base = $query->getQuery();
+
+        // A grouped or distinct query may only order by what it groups or selects.
+        if (! $base->orders || $base->groups || $base->distinct || $base->unions) {
+            return;
+        }
+
+        $key = $this->modelTable . '.' . $this->modelKeyName;
+
+        foreach ($base->orders as $order) {
+            if (in_array($order['column'] ?? null, [$key, $this->modelKeyName], true)) {
+                return;
             }
         }
+
+        $query->orderBy($key);
     }
 
     /**

@@ -127,7 +127,7 @@ trait SupportsGrouping
 
         $groupQuery->orderBy($groupColumn);
 
-        $totalGroups = $groupQuery->clone()->getQuery()->getCountForPagination();
+        $totalGroups = $groupQuery->clone()->toBase()->getCountForPagination();
 
         $offset = ($this->currentGroupsPage - 1) * $this->groupsPerPage;
         $groupData = $groupQuery->skip($offset)->take($this->groupsPerPage)->get();

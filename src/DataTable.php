@@ -593,7 +593,7 @@ class DataTable extends Component
                 'groups' => $groupedData['groups'],
                 'groups_pagination' => $groupedData['groups_pagination'],
                 'data' => [],
-                'total' => array_sum(array_column($groupedData['groups'], 'count')),
+                'total' => $baseQuery->toBase()->getCountForPagination(),
             ]);
 
             if ($aggregates = $this->getAggregate($baseQuery)) {
