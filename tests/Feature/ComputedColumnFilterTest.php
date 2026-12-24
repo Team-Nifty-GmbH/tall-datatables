@@ -1,6 +1,7 @@
 <?php
 
 use Livewire\Livewire;
+use TeamNiftyGmbH\DataTable\Support\SavedFilterQuery;
 use Tests\Fixtures\Livewire\ComputedColumnPostDataTable;
 use Tests\Fixtures\Livewire\PostDataTable;
 
@@ -23,17 +24,35 @@ it('ignores a text filter on a computed column', function (): void {
     expect($component->instance()->getDataForTesting()['total'])->toBe(2);
 });
 
-it('drops only the computed column from filters stored earlier', function (): void {
+it('says so when it drops a stored filter on a computed column', function (): void {
     $component = Livewire::test(ComputedColumnPostDataTable::class)
-        ->set('userFilters', [[
-            ['column' => 'has_content', 'operator' => 'like', 'value' => '%someone@example.com%', 'source' => 'text'],
-            ['column' => 'title', 'operator' => 'like', 'value' => '%Without%', 'source' => 'text'],
-        ]]);
+        ->call('loadFilter', [
+            'textFilters' => [['has_content' => 'someone@example.com', 'title' => 'Without']],
+            'userFilters' => [[
+                ['column' => 'has_content', 'operator' => 'like', 'value' => '%someone@example.com%', 'source' => 'text'],
+                ['column' => 'title', 'operator' => 'like', 'value' => '%Without%', 'source' => 'text'],
+            ]],
+        ])
+        ->assertDispatched(
+            'ts-ui:toast',
+            fn (string $event, array $params): bool => str_contains(json_encode($params), 'Has Content')
+        )
+        ->assertSet('textFilters', [['title' => 'Without']]);
 
-    $component->call('loadData');
+    expect(data_get($component->get('userFilters'), '*.*.column'))->toBe(['title']);
 
-    expect($component->instance()->getDataForTesting()['total'])->toBe(1)
-        ->and(data_get($component->get('userFilters'), '*.*.column'))->toBe(['title']);
+    // told once, the next request has nothing left to drop
+    $component->call('loadData')->assertNotDispatched('ts-ui:toast');
+
+    expect($component->instance()->getDataForTesting()['total'])->toBe(1);
+});
+
+it('refuses a saved filter with a computed column outside of a screen', function (): void {
+    // Dropping one condition would widen the result, for a mailing list by people nobody picked.
+    expect(fn () => app(SavedFilterQuery::class)->resolve(ComputedColumnPostDataTable::class, ['userFilters' => [[
+        ['column' => 'title', 'operator' => 'like', 'value' => '%content%'],
+        ['column' => 'has_content', 'operator' => '=', 'value' => 1],
+    ]]]))->toThrow(InvalidArgumentException::class);
 });
 
 it('names the computed columns as not filterable', function (): void {
@@ -56,4 +75,19 @@ it('still filters by a relation count and a relation column', function (string $
 })->with([
     'count' => ['comments_count', '>0', 0],
     'relation' => ['user.name', 'nobody', 0],
+]);
+
+it('drops a computed column from every stored filter shape', function (array $userFilters): void {
+    $component = Livewire::test(ComputedColumnPostDataTable::class)
+        ->call('loadFilter', ['userFilters' => $userFilters])
+        ->assertDispatched('ts-ui:toast');
+
+    $component->call('loadData');
+
+    expect($component->instance()->getDataForTesting()['total'])->toBe(2)
+        ->and(fn () => app(SavedFilterQuery::class)->resolve(ComputedColumnPostDataTable::class, ['userFilters' => $userFilters]))
+        ->toThrow(InvalidArgumentException::class);
+})->with([
+    'text filters of the old format' => [['text' => ['has_content' => 'someone@example.com']]],
+    'column as key' => [[['has_content' => 'someone@example.com']]],
 ]);

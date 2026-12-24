@@ -23,7 +23,7 @@ class SavedFilterQuery
      * @param  class-string<DataTable>  $dataTable
      * @param  array  $settings  the stored settings of a saved filter
      *
-     * @throws InvalidArgumentException when the filter holds no condition
+     * @throws InvalidArgumentException when the filter holds no condition or one on a computed column
      */
     public function resolve(string $dataTable, array $settings): Builder
     {
@@ -43,6 +43,20 @@ class SavedFilterQuery
                 // difference decides whether a caller gets six digits of rows or none.
                 if ($filters === []) {
                     throw new InvalidArgumentException(__('The saved filter holds no condition.'));
+                }
+
+                // The table drops a condition on a computed column and tells its user. Nobody
+                // reads that here, and one condition less only ever widens the result.
+                foreach ($filters as $group) {
+                    foreach ($group as $key => $filter) {
+                        $column = is_array($filter) ? data_get($filter, 'column') : $key;
+
+                        if (is_string($column) && $this->isComputedColumn($column)) {
+                            throw new InvalidArgumentException(
+                                __('The saved filter uses a column that cannot be filtered: :column', ['column' => $column])
+                            );
+                        }
+                    }
                 }
 
                 $this->mount();

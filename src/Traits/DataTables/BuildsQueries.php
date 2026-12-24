@@ -362,6 +362,7 @@ trait BuildsQueries
     protected function buildSearch(bool $unpaginated = false): Builder
     {
         $this->removeHiddenColumns();
+        $this->removeComputedFilters();
 
         /** @var Model $model */
         $model = $this->getModel();
@@ -972,6 +973,57 @@ trait BuildsQueries
             || $relation instanceof MorphToMany;
     }
 
+    /**
+     * Drops filters on computed columns and names those columns. The rows then no longer match what
+     * was saved, so the user has to hear about it.
+     */
+    protected function removeComputedFilters(): void
+    {
+        $columns = [];
+        $this->userFilters = $this->migrateFilterFormat($this->userFilters);
+
+        foreach ($this->userFilters as $groupIndex => $group) {
+            if (! is_array($group)) {
+                continue;
+            }
+
+            foreach ($group as $index => $filter) {
+                // a group may also hold plain column => value pairs
+                $column = is_array($filter) ? data_get($filter, 'column') : $index;
+
+                if (is_string($column) && $this->isComputedColumn($column)) {
+                    $columns[] = $column;
+                    unset(
+                        $this->userFilters[$groupIndex][$index],
+                        $this->textFilters[$groupIndex][$column],
+                        // the old format has no groups
+                        $this->textFilters[$column]
+                    );
+                }
+            }
+
+            $this->userFilters[$groupIndex] = array_is_list($group)
+                ? array_values($this->userFilters[$groupIndex])
+                : $this->userFilters[$groupIndex];
+        }
+
+        if ($columns === []) {
+            return;
+        }
+
+        $this->userFilters = array_values(array_filter($this->userFilters));
+        $labels = $this->getColLabels();
+
+        $this->toast()
+            ->warning(__('This column cannot be filtered, its filter was removed: :columns', [
+                'columns' => implode(', ', array_map(
+                    fn (string $column): string => $labels[$column] ?? __(Str::headline($column)),
+                    array_unique($columns)
+                )),
+            ]))
+            ->send();
+    }
+
     protected function removeHiddenColumns(): void
     {
         $isVisible = fn (mixed $column): bool => ! is_string($column) || ! $this->isHiddenColumn($column);
@@ -1004,7 +1056,7 @@ trait BuildsQueries
                 default => null,
             };
 
-            if (is_string($column) && ($this->isHiddenColumn($column) || $this->isComputedColumn($column))) {
+            if (is_string($column) && $this->isHiddenColumn($column)) {
                 unset($filters[$key]);
             } elseif (is_array($filter) && is_null($column)) {
                 $filters[$key] = $this->withoutHiddenFilters($filter);
