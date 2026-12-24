@@ -67,7 +67,19 @@ trait BuildsQueries
         if (! is_string($type) && $this->isCountColumn($filter['column'] ?? '')) {
             $relationName = Str::camel(Str::beforeLast($filter['column'], '_count'));
             $operator = $filter['operator'] ?? '=';
-            $value = (int) ($filter['value'] ?? 0);
+            $value = $filter['value'] ?? 0;
+
+            // A number typed without an operator arrives as like '%3%' and means that count.
+            if ($operator === 'like') {
+                $operator = '=';
+                $value = trim((string) $value, '%');
+            }
+
+            if (! in_array($operator, ['=', '!=', '<', '<=', '>', '>='], true) || is_array($value)) {
+                return;
+            }
+
+            $value = (int) $value;
 
             try {
                 if ($value === 0 && $operator === '=') {
@@ -930,6 +942,12 @@ trait BuildsQueries
 
                 $functionPrefix = $value['calculation']['operator'] === '-' ? 'sub' : 'add';
                 $functionSuffix = ucfirst($value['calculation']['unit']);
+
+                // One month back from the 31st must not run over into the following month,
+                // the same goes for quarters and years.
+                if (in_array(Str::singular(strtolower($functionSuffix)), ['month', 'quarter', 'year'])) {
+                    $functionSuffix .= 'NoOverflow';
+                }
 
                 if (
                     array_key_exists('is_start_of', $value['calculation'])
