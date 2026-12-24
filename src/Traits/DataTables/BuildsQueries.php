@@ -1333,6 +1333,30 @@ trait BuildsQueries
     }
 
     /**
+     * Rows with equal sort values have no defined order, so pages and chunked exports
+     * could repeat one row and skip another. The key as the last order settles it.
+     */
+    private function applyOrderTiebreaker(Builder $query): void
+    {
+        $base = $query->getQuery();
+
+        // A grouped or distinct query may only order by what it groups or selects.
+        if (! $base->orders || $base->groups || $base->distinct || $base->unions) {
+            return;
+        }
+
+        $key = $this->modelTable . '.' . $this->modelKeyName;
+
+        foreach ($base->orders as $order) {
+            if (in_array($order['column'] ?? null, [$key, $this->modelKeyName], true)) {
+                return;
+            }
+        }
+
+        $query->orderBy($key);
+    }
+
+    /**
      * Apply session filters to the query if present.
      */
     private function applySessionFilter(Builder $query): void
@@ -1387,30 +1411,6 @@ trait BuildsQueries
         foreach ($multiSort as $sort) {
             $this->applyOrderBy($query, $sort['column'], $sort['asc']);
         }
-    }
-
-    /**
-     * Rows with equal sort values have no defined order, so pages and chunked exports
-     * could repeat one row and skip another. The key as the last order settles it.
-     */
-    private function applyOrderTiebreaker(Builder $query): void
-    {
-        $base = $query->getQuery();
-
-        // A grouped or distinct query may only order by what it groups or selects.
-        if (! $base->orders || $base->groups || $base->distinct || $base->unions) {
-            return;
-        }
-
-        $key = $this->modelTable . '.' . $this->modelKeyName;
-
-        foreach ($base->orders as $order) {
-            if (in_array($order['column'] ?? null, [$key, $this->modelKeyName], true)) {
-                return;
-            }
-        }
-
-        $query->orderBy($key);
     }
 
     /**

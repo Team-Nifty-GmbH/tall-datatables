@@ -597,10 +597,7 @@ class DataTable extends Component
                 'total' => $baseQuery->toBase()->getCountForPagination(),
             ]);
 
-            // a search shows no aggregates, so none are computed for it
-            if (! $this->search && ($aggregates = $this->getAggregate($baseQuery))) {
-                $this->data['aggregates'] = $this->formatAggregates($aggregates);
-            }
+            $this->loadAggregates($baseQuery);
 
             $this->renderIslandsOrPage($useIslands);
 
@@ -626,10 +623,7 @@ class DataTable extends Component
             $this->selected = ['*'];
         }
 
-        // a search shows no aggregates, so none are computed for it
-        if (! $this->search && ($aggregates = $this->getAggregate($baseQuery))) {
-            $this->data['aggregates'] = $this->formatAggregates($aggregates);
-        }
+        $this->loadAggregates($baseQuery);
 
         if ($this->data['links'] ?? false) {
             array_pop($this->data['links']);
@@ -1227,14 +1221,14 @@ class DataTable extends Component
         return null;
     }
 
-    protected function maxPerPage(): int
-    {
-        return max((int) config('tall-datatables.max_per_page', 1000), 1);
-    }
-
     protected function kanbanPerLane(): int
     {
         return 50;
+    }
+
+    protected function maxPerPage(): int
+    {
+        return max((int) config('tall-datatables.max_per_page', 1000), 1);
     }
 
     protected function resolveKanbanLanes(): array
@@ -1270,6 +1264,26 @@ class DataTable extends Component
         return method_exists(static::class, 'restore');
     }
 
+    /**
+     * Remove the text filter row of a filter group that is gone and move the rows
+     * behind it up by one, so both lists keep sharing their index.
+     */
+    private function dropTextFilterRow(int $groupIndex): void
+    {
+        $this->migrateTextFiltersIfNeeded();
+
+        $rows = [];
+        foreach ($this->textFilters as $index => $row) {
+            if ($index === $groupIndex) {
+                continue;
+            }
+
+            $rows[$index > $groupIndex ? $index - 1 : $index] = $row;
+        }
+
+        $this->textFilters = $rows;
+    }
+
     private function islandCacheValid(): bool
     {
         $islands = $this->getIslands();
@@ -1293,26 +1307,6 @@ class DataTable extends Component
         return true;
     }
 
-    /**
-     * Remove the text filter row of a filter group that is gone and move the rows
-     * behind it up by one, so both lists keep sharing their index.
-     */
-    private function dropTextFilterRow(int $groupIndex): void
-    {
-        $this->migrateTextFiltersIfNeeded();
-
-        $rows = [];
-        foreach ($this->textFilters as $index => $row) {
-            if ($index === $groupIndex) {
-                continue;
-            }
-
-            $rows[$index > $groupIndex ? $index - 1 : $index] = $row;
-        }
-
-        $this->textFilters = $rows;
-    }
-
     private function isValidSortColumn(string $col): bool
     {
         // Allow wildcard sortable (all columns allowed) — validate against enabled cols
@@ -1330,6 +1324,22 @@ class DataTable extends Component
         }
 
         return in_array($col, $this->sortable);
+    }
+
+    private function loadAggregates(Builder $baseQuery): void
+    {
+        // a search shows no aggregates, so none are computed for it
+        if ($this->search) {
+            if ($this->aggregateEntries()) {
+                $this->data['aggregates'] = [];
+            }
+
+            return;
+        }
+
+        if ($aggregates = $this->getAggregate($baseQuery)) {
+            $this->data['aggregates'] = $this->formatAggregates($aggregates);
+        }
     }
 
     private function migrateTextFiltersIfNeeded(): void

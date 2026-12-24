@@ -22,13 +22,13 @@ class DataTableExport
 {
     use ExportsData;
 
-    private const CHUNK_SIZE = 250;
-
     /**
      * Up to this many cells a sheet is built in memory, which takes roughly 1 MB per
      * thousand cells. Larger exports spool their cells to disk.
      */
     protected const IN_MEMORY_CELL_LIMIT = 10000;
+
+    private const CHUNK_SIZE = 250;
 
     private const XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 

@@ -4,9 +4,6 @@ namespace Tests\Fixtures\Enums;
 
 enum LabeledStatus: string
 {
-    case Done = 'done';
-    case Draft = 'draft';
-
     public function label(): string
     {
         return match ($this) {
@@ -14,4 +11,6 @@ enum LabeledStatus: string
             self::Draft => 'Rough sketch',
         };
     }
+    case Done = 'done';
+    case Draft = 'draft';
 }

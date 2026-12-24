@@ -77,7 +77,6 @@ describe('page sizes', function (): void {
             ->and($component->get('kanbanLaneMeta.1.total'))->toBe(5)
             ->and($component->get('kanbanLaneMeta.1.has_more'))->toBeTrue();
     });
-
 });
 
 it('allows a thousand rows on a page by default', function (): void {
