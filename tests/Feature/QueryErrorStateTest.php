@@ -22,7 +22,7 @@ it('does not show the empty state when the query fails', function (): void {
         ->assertDontSee('column_that_is_not_there');
 });
 
-it('keeps the query and the connection out of the toast', function (): void {
+it('shows a generic message in the toast', function (): void {
     config(['app.debug' => false]);
 
     Livewire::test(BrokenQueryPostDataTable::class)

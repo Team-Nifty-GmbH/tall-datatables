@@ -578,8 +578,7 @@ trait BuildsQueries
                 );
             }
         } catch (QueryException $e) {
-            // The message carries the statement, the connection and the database name:
-            // that belongs into the log, the user only learns that loading failed.
+            // The user only learns that loading failed, the details go to the log.
             report($e);
             $this->toast()->error(__('The data could not be loaded.'))->send();
 
