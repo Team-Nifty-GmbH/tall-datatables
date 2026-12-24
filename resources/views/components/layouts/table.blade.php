@@ -524,8 +524,8 @@
                     @endif
                 @else
                     <tr>
-                        <td x-intersect:enter="$wire.initialized && $wire.loadMore()" colspan="{{ $colCount }}">
-                            <x-button color="secondary" light flat loading="loadMore" delay="longer" class="w-full" :text="__('Loading...')" />
+                        <td colspan="{{ $colCount }}">
+                            <x-tall-datatables::layouts.partials.load-more />
                         </td>
                     </tr>
                 @endif

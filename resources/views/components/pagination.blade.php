@@ -39,6 +39,10 @@
                         wire:model="perPage"
                         x-on:change="$wire.setPerPage($event.target.value)"
                     >
+                        {{-- a page size from a consumer default or a stored layout is listed too, otherwise the select shows a value that is not the active one --}}
+                        @if (! in_array($this->perPage, [15, 25, 50, 100]))
+                            <option value="{{ $this->perPage }}">{{ $this->perPage }} {{ __('per page') }}</option>
+                        @endif
                         <option value="15">15 {{ __('per page') }}</option>
                         <option value="25">25 {{ __('per page') }}</option>
                         <option value="50">50 {{ __('per page') }}</option>

@@ -257,11 +257,8 @@
             </div>
         @endif
     @else
-        <div
-            x-intersect:enter="$wire.initialized && $wire.loadMore()"
-            class="w-full pt-3"
-        >
-            <x-button color="secondary" flat loading="loadMore" delay="longer" class="w-full" :text="__('Loading...')" />
+        <div class="w-full pt-3">
+            <x-tall-datatables::layouts.partials.load-more />
         </div>
     @endif
     @endisland
