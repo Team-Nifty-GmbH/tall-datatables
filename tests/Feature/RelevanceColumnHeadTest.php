@@ -42,3 +42,18 @@ it('keeps to the island while the score column stays as it is', function (): voi
 
     expect($component->effects['html'] ?? null)->toBeNull();
 });
+
+it('renders the page when a column filter leaves no hit of a search', function (): void {
+    $component = Livewire::test(RankingScoreSearchableDataTable::class)
+        ->call('loadData')
+        ->set('search', 'Semantic');
+
+    // the fixture builds its hits without column filters, so the row goes away instead
+    Tests\Fixtures\Models\Post::query()->delete();
+    $component->call('setTextFilter', 'title', 'matches nothing');
+
+    expect($component->instance()->getDataForTesting()['data'])->toBe([])
+        ->and($component->effects['html'] ?? null)
+        ->not->toBeNull()
+        ->not->toContain('Semantic Match Post');
+});

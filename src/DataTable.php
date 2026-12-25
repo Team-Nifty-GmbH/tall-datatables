@@ -30,6 +30,7 @@ use TeamNiftyGmbH\DataTable\Traits\DataTables\SupportsRelations;
 use TeamNiftyGmbH\DataTable\Traits\DataTables\SupportsSelecting;
 use TeamNiftyGmbH\DataTable\Traits\DataTables\SupportsSorting;
 use Throwable;
+use function Livewire\store;
 
 class DataTable extends Component
 {
@@ -154,6 +155,7 @@ class DataTable extends Component
      * Number of rows select all covers. Kept apart from $data,
      * which is emptied in dehydrate() and never reaches the client.
      */
+    #[Locked]
     public int $wildcardSelectTotal = 0;
 
     public bool $withSoftDeletes = false;
@@ -628,7 +630,10 @@ class DataTable extends Component
         }
 
         $this->setData(is_array($result) ? $result : $result->toArray());
-        $this->wildcardSelectTotal = (int) data_get($this->data, 'total', 0);
+        // a filtered search only counts the hits of the page shown, select all covers every hit
+        $this->wildcardSelectTotal = property_exists($query, 'scout_pagination') && $this->userFilters && ! isset($this->data['error'])
+            ? $this->buildSearch(unpaginated: true)->toBase()->getCountForPagination()
+            : (int) data_get($this->data, 'total', 0);
 
         if (in_array('*', $this->selected)) {
             $this->selected = ['*'];
@@ -675,7 +680,7 @@ class DataTable extends Component
     #[Renderless]
     public function loadMore(): void
     {
-        $this->perPage = min($this->perPage * 2, 1000);
+        $this->perPage = min($this->perPage * 2, $this->maxPerPage());
         $this->loadData();
     }
 
@@ -1435,6 +1440,11 @@ class DataTable extends Component
             $this->hasRelevance = $hasRelevance;
             $this->islandsHaveMounted = false;
             $useIslands = false;
+
+            // The head changes with the score column. A renderless call (column filter, sorting,
+            // paging) would send neither page nor islands and leave the old rows standing.
+            store($this)->set('skipRender', false);
+            parent::forceRender();
         }
 
         if (! $useIslands) {

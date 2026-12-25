@@ -1,8 +1,8 @@
 @php
     $loadedRows = count($this->data['data'] ?? []);
     $totalRows = (int) ($this->data['total'] ?? 0);
-    // loadMore() doubles perPage and stops at 1000, see DataTable::loadMore()
-    $capReached = $this->perPage >= 1000;
+    // loadMore() doubles perPage up to the configured cap, see DataTable::loadMore()
+    $capReached = $this->perPage >= $this->maxPerPage();
 @endphp
 {{-- Groups bring their own pagination and load no flat rows, so there is nothing to load more of. --}}
 @if ($this->isGrouped())

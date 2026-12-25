@@ -173,7 +173,8 @@ class DataTableServiceProvider extends ServiceProvider
                         ->whereIn($this->model->getTable() . '.' . $this->model->getKeyName(), $ids);
 
                     if ($ids) {
-                        $query->orderByRaw('FIELD(' . $this->model->getQualifiedKeyName() . ', '
+                        $query->orderByRaw('FIELD('
+                            . $query->getGrammar()->wrap($this->model->getQualifiedKeyName()) . ', '
                             . implode(',', $ids) . ')');
                     }
 
@@ -194,7 +195,8 @@ class DataTableServiceProvider extends ServiceProvider
                     $query = $this->model::query()->whereKey($ids);
 
                     if ($ids) {
-                        $query->orderByRaw('FIELD(' . $this->model->getQualifiedKeyName() . ', '
+                        $query->orderByRaw('FIELD('
+                            . $query->getGrammar()->wrap($this->model->getQualifiedKeyName()) . ', '
                             . implode(',', $ids) . ')');
                     }
 
