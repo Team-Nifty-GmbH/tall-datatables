@@ -91,13 +91,13 @@ trait HasEloquentListeners
 
     public function eloquentEventOccurred(string $event, array $data): void
     {
-        $event = str_replace('.' . class_basename($this->getModel()), 'echo', $event);
+        $handler = $this->getEloquentListeners()[$event] ?? null;
 
-        if (! method_exists($this, $event)) {
+        if (! is_string($handler) || ! method_exists($this, $handler)) {
             return;
         }
 
-        $this->{$event}($data);
+        $this->{$handler}($data);
     }
 
     /**
