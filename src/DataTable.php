@@ -1438,16 +1438,16 @@ class DataTable extends Component
 
         if ($hasRelevance !== $this->hasRelevance) {
             $this->hasRelevance = $hasRelevance;
-            $this->islandsHaveMounted = false;
             $useIslands = false;
-
-            // The head changes with the score column. A renderless call (column filter, sorting,
-            // paging) would send neither page nor islands and leave the old rows standing.
-            store($this)->set('skipRender', false);
-            parent::forceRender();
         }
 
         if (! $useIslands) {
+            // The head changed or the island files are gone. A renderless call (column filter,
+            // sorting, paging) would send neither page nor islands and leave the old rows standing.
+            $this->islandsHaveMounted = false;
+            store($this)->set('skipRender', false);
+            parent::forceRender();
+
             return;
         }
 

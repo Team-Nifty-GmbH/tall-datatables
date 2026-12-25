@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Support\Facades\File;
+use Livewire\Features\SupportIslands\Compiler\IslandCompiler;
 use Livewire\Livewire;
 use Tests\Fixtures\Livewire\RankingScoreSearchableDataTable;
 
@@ -56,4 +58,18 @@ it('renders the page when a column filter leaves no hit of a search', function (
         ->and($component->effects['html'] ?? null)
         ->not->toBeNull()
         ->not->toContain('Semantic Match Post');
+});
+
+it('renders the page on a renderless call when the island files are gone', function (): void {
+    $component = Livewire::test(RankingScoreSearchableDataTable::class)->call('loadData');
+
+    foreach ($component->instance()->getIslands() as $island) {
+        File::delete(IslandCompiler::getCachedPathFromToken($island['token']));
+    }
+
+    $component->call('sortTable', 'title');
+
+    expect($component->effects['html'] ?? null)
+        ->not->toBeNull()
+        ->toContain('Semantic Match Post');
 });
