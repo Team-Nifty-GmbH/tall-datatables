@@ -65,6 +65,8 @@
                     wire:click="setLayout('{{ $layout }}')"
                     class="{{ $this->activeLayout === $layout ? 'bg-primary-500 text-white' : 'dark:hover:bg-secondary-700 text-gray-500 hover:bg-gray-100 dark:text-gray-400' }} {{ $loop->first ? 'rounded-l-lg' : '' }} {{ $loop->last ? 'rounded-r-lg' : '' }} px-2.5 py-1.5 text-sm transition-colors"
                     title="{{ __(ucfirst($layout)) }}"
+                    aria-label="{{ __(ucfirst($layout)) }}"
+                    aria-pressed="{{ $this->activeLayout === $layout ? 'true' : 'false' }}"
                 >
                     @switch($layout)
                         @case('table')
@@ -108,6 +110,8 @@
                                 type="button"
                                 class="cursor-pointer"
                                 wire:click="$set('search', '')"
+                                title="{{ __('Clear search') }}"
+                                aria-label="{{ __('Clear search') }}"
                             >
                                 <x-icon name="x-mark" class="h-4 w-4" />
                             </button>
@@ -130,6 +134,8 @@
                                 type="button"
                                 class="cursor-pointer"
                                 wire:click="forgetSessionFilter(true)"
+                                title="{{ __('Remove filter') }}"
+                                aria-label="{{ __('Remove filter') }}"
                             >
                                 <x-icon name="x-mark" class="h-4 w-4" />
                             </button>
@@ -189,6 +195,8 @@
                                         type="button"
                                         class="cursor-pointer"
                                         wire:click="removeFilter({{ $orIndex }}, {{ $filterIndex }})"
+                                        title="{{ __('Remove filter') }}"
+                                        aria-label="{{ __('Remove filter') }}"
                                     >
                                         <x-icon name="x-mark" class="h-4 w-4" />
                                     </button>
@@ -205,6 +213,8 @@
                             type="button"
                             class="cursor-pointer text-gray-400 transition-colors hover:text-red-500"
                             wire:click="removeFilterGroup({{ $orIndex }})"
+                            title="{{ __('Remove filter group') }}"
+                            aria-label="{{ __('Remove filter group') }}"
                         >
                             <x-icon name="x-mark" class="h-4 w-4" />
                         </button>
@@ -229,6 +239,8 @@
                                 type="button"
                                 class="cursor-pointer"
                                 wire:click="sortTable('')"
+                                title="{{ __('Remove sorting') }}"
+                                aria-label="{{ __('Remove sorting') }}"
                             >
                                 <x-icon name="x-mark" class="h-4 w-4" />
                             </button>
@@ -251,6 +263,8 @@
                                 type="button"
                                 class="cursor-pointer"
                                 wire:click="setGroupBy(null)"
+                                title="{{ __('Remove grouping') }}"
+                                aria-label="{{ __('Remove grouping') }}"
                             >
                                 <x-icon name="x-mark" class="h-4 w-4" />
                             </button>

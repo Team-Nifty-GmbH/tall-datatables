@@ -9,6 +9,10 @@
             :disabled="($this->data['current_page'] ?? 1) <= 1"
             wire:click="gotoPage({{ ($this->data['current_page'] ?? 1) - 1 }})"
         />
+        <div class="flex flex-col items-center justify-center text-xs text-gray-500 dark:text-gray-400">
+            <span>{{ __('Page :page of :pages', ['page' => $this->data['current_page'] ?? 1, 'pages' => $this->data['last_page'] ?? 1]) }}</span>
+            <span>{{ $this->data['from'] ?? 0 }} {{ __('to') }} {{ $this->data['to'] ?? 0 }} {{ __('of') }} {{ $this->data['total'] ?? 0 }}</span>
+        </div>
         <x-button
             color="secondary"
             flat
@@ -35,6 +39,10 @@
                         wire:model="perPage"
                         x-on:change="$wire.setPerPage($event.target.value)"
                     >
+                        {{-- a page size from a consumer default or a stored layout is listed too, otherwise the select shows a value that is not the active one --}}
+                        @if (! in_array($this->perPage, [15, 25, 50, 100]))
+                            <option value="{{ $this->perPage }}">{{ $this->perPage }} {{ __('per page') }}</option>
+                        @endif
                         <option value="15">15 {{ __('per page') }}</option>
                         <option value="25">25 {{ __('per page') }}</option>
                         <option value="50">50 {{ __('per page') }}</option>
@@ -46,7 +54,7 @@
         <div>
             <nav
                 class="isolate inline-flex space-x-1 rounded-md"
-                aria-label="Pagination"
+                aria-label="{{ __('Page navigation') }}"
             >
                 <x-button
                     color="secondary"
@@ -56,6 +64,8 @@
                     :disabled="($this->data['current_page'] ?? 1) <= 1"
                     wire:click="gotoPage({{ ($this->data['current_page'] ?? 1) - 1 }})"
                     icon="chevron-left"
+                    :title="__('Previous')"
+                    :aria-label="__('Previous')"
                 />
                 @foreach ($this->data['links'] ?? [] as $link)
                     <x-button
@@ -76,6 +86,8 @@
                     :disabled="($this->data['current_page'] ?? 1) >= ($this->data['last_page'] ?? 1)"
                     wire:click="gotoPage({{ ($this->data['current_page'] ?? 1) + 1 }})"
                     icon="chevron-right"
+                    :title="__('Next')"
+                    :aria-label="__('Next')"
                 />
             </nav>
         </div>

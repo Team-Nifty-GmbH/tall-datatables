@@ -150,6 +150,12 @@ class DataTable extends Component
 
     public string $userOrderBy = '';
 
+    /**
+     * Number of rows select all covers. Kept apart from $data,
+     * which is emptied in dehydrate() and never reaches the client.
+     */
+    public int $wildcardSelectTotal = 0;
+
     public bool $withSoftDeletes = false;
 
     protected ?string $includeAfter = null;
@@ -598,6 +604,9 @@ class DataTable extends Component
                 'total' => $baseQuery->toBase()->getCountForPagination(),
             ]);
 
+            // only one page of groups is loaded, select all still covers every matching row
+            $this->wildcardSelectTotal = (int) data_get($this->data, 'total', 0);
+
             $this->loadAggregates($baseQuery);
 
             $this->renderIslandsOrPage($useIslands);
@@ -619,6 +628,7 @@ class DataTable extends Component
         }
 
         $this->setData(is_array($result) ? $result : $result->toArray());
+        $this->wildcardSelectTotal = (int) data_get($this->data, 'total', 0);
 
         if (in_array('*', $this->selected)) {
             $this->selected = ['*'];

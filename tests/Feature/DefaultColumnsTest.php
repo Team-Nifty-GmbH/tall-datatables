@@ -44,8 +44,9 @@ describe('Global Default Columns', function (): void {
             // The alpine wrapper awaits $wire.resetLayout() and then pulls the
             // reset columns back into the sidebar. Calling $wire directly leaves
             // the sidebar on the columns from before the reset.
-            expect($html)->toContain('x-on:click="resetLayout()"')
-                ->and($html)->not->toContain('x-on:click="$wire.resetLayout()"')
+            // It runs from the confirm dialog since the reset asks first.
+            expect($html)->toContain('() => resetLayout())')
+                ->and($html)->not->toContain('$wire.resetLayout()')
                 ->and($html)->not->toContain('x-on:click="resetLayout"');
         });
 

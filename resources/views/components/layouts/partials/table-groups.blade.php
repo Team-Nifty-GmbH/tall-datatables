@@ -25,7 +25,12 @@
     >
         <td colspan="{{ $colCount }}" class="border-b border-gray-100 px-3 py-2.5 dark:border-secondary-700/50">
             <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
+                {{-- The click belongs to the whole row. The button is what the keyboard reaches, its click bubbles up to the row. --}}
+                <button
+                    type="button"
+                    class="flex cursor-pointer items-center gap-2 text-left"
+                    aria-expanded="{{ $group['expanded'] ? 'true' : 'false' }}"
+                >
                     <x-icon
                         name="chevron-right"
                         class="h-4 w-4 transition-transform {{ $group['expanded'] ? 'rotate-90' : '' }}"
@@ -34,7 +39,7 @@
                         {{ $group['label'] }}
                     </span>
                     <x-badge flat color="gray" :text="(string) $group['count']" />
-                </div>
+                </button>
                 @if (! empty($group['aggregates']))
                     <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
                         @foreach ($group['aggregates'] as $type => $values)
@@ -69,11 +74,13 @@
                         <div
                             {{ $selectAttributes->merge(['class' => 'flex justify-center']) }}
                         >
-                            <x-checkbox
-                                x-on:click.stop
-                                value="{{ $record[$modelKeyName] ?? $index }}"
-                                wire:model.number="selected"
-                                sm
+                            @php $recordKey = json_encode($record[$modelKeyName] ?? $index); @endphp
+                            {{-- same input as the flat row: it knows the select all wildcard, wire:model on "selected" does not --}}
+                            <input
+                                type="checkbox"
+                                class="form-checkbox dark:border-dark-600/50 border-1 dark:bg-dark-800 rounded border-gray-200 bg-white ring-0 ring-offset-0 focus:ring-0 focus:ring-offset-0 h-4 w-4 text-primary-500 focus:ring-primary-500 dark:ring-offset-dark-900"
+                                x-on:click.stop="$wire.toggleSelected({{ $recordKey }})"
+                                x-bind:checked="$wire.selected.includes('*') ? !$wire.wildcardSelectExcluded.includes({{ $recordKey }}) : $wire.selected.includes({{ $recordKey }})"
                             />
                         </div>
                     </td>
@@ -148,6 +155,8 @@
                                 light
                                 sm
                                 icon="chevron-left"
+                                :title="__('Previous')"
+                                :aria-label="__('Previous')"
                                 :disabled="$group['pagination']['current_page'] <= 1"
                                 wire:click="setGroupPage('{{ $group['key'] }}', {{ $group['pagination']['current_page'] - 1 }})"
                             />
@@ -156,6 +165,8 @@
                                 light
                                 sm
                                 icon="chevron-right"
+                                :title="__('Next')"
+                                :aria-label="__('Next')"
                                 :disabled="$group['pagination']['current_page'] >= $group['pagination']['last_page']"
                                 wire:click="setGroupPage('{{ $group['key'] }}', {{ $group['pagination']['current_page'] + 1 }})"
                             />
@@ -183,6 +194,8 @@
                         light
                         sm
                         icon="chevron-left"
+                        :title="__('Previous')"
+                        :aria-label="__('Previous')"
                         :disabled="($this->data['groups_pagination']['current_page'] ?? 1) <= 1"
                         wire:click="setGroupsPage({{ ($this->data['groups_pagination']['current_page'] ?? 1) - 1 }})"
                     />
@@ -191,6 +204,8 @@
                         light
                         sm
                         icon="chevron-right"
+                        :title="__('Next')"
+                        :aria-label="__('Next')"
                         :disabled="($this->data['groups_pagination']['current_page'] ?? 1) >= ($this->data['groups_pagination']['last_page'] ?? 1)"
                         wire:click="setGroupsPage({{ ($this->data['groups_pagination']['current_page'] ?? 1) + 1 }})"
                     />

@@ -17,6 +17,11 @@
                 <div
                     class="dark:bg-secondary-800 dark:border-secondary-700 border-gray-200 block flex w-full cursor-pointer justify-between rounded-md border px-3 py-2 text-sm shadow-sm"
                     x-on:click="showSavedFilters = ! showSavedFilters"
+                    role="button"
+                    tabindex="0"
+                    x-bind:aria-expanded="showSavedFilters.toString()"
+                    x-on:keydown.enter.prevent="showSavedFilters = ! showSavedFilters"
+                    x-on:keydown.space.prevent="showSavedFilters = ! showSavedFilters"
                 >
                     <span class="text-sm text-gray-700 dark:text-gray-300">
                         {{ __('Saved filters') }}
@@ -53,7 +58,16 @@
                                                     color="red"
                                                     2xs
                                                     icon="x-mark"
-                                                    x-on:click="wire.deleteSavedFilter(filter.id)"
+                                                    :title="__('Delete saved filter')"
+                                                    :aria-label="__('Delete saved filter')"
+                                                    x-on:click="
+                                                        $tsui.interaction('dialog')
+                                                            .wireable($wire.__instance.id)
+                                                            .warning({{ \Illuminate\Support\Js::from(__('Delete saved filter')) }}, {{ \Illuminate\Support\Js::from(__('The saved filter will be deleted. This cannot be undone.')) }})
+                                                            .confirm({{ \Illuminate\Support\Js::from(__('Delete')) }}, () => wire.deleteSavedFilter(filter.id))
+                                                            .cancel({{ \Illuminate\Support\Js::from(__('Cancel')) }})
+                                                            .send()
+                                                    "
                                                 />
                                             </div>
                                         </template>
@@ -95,19 +109,34 @@
                                                 x-cloak
                                                 x-show="filter.settings.enabledCols?.length"
                                                 :text="__('Delete column layout')"
-                                                wire:click="$parent.deleteSavedFilterEnabledCols(filter.id)"
+                                                x-on:click="
+                                                    $tsui.interaction('dialog')
+                                                        .wireable($wire.__instance.id)
+                                                        .warning({{ \Illuminate\Support\Js::from(__('Delete column layout')) }}, {{ \Illuminate\Support\Js::from(__('The column layout stored with this filter will be deleted.')) }})
+                                                        .confirm({{ \Illuminate\Support\Js::from(__('Delete')) }}, () => $wire.deleteSavedFilterEnabledCols(filter.id))
+                                                        .cancel({{ \Illuminate\Support\Js::from(__('Cancel')) }})
+                                                        .send()
+                                                "
                                             />
                                             <x-button
                                                 :text="__('Apply')"
                                                 color="indigo"
                                                 x-on:click="wire.loadFilter(filter.settings), detail = null, showSavedFilters = false"
                                             />
-                                            <x-icon
-                                                name="chevron-left"
-                                                class="h-4 w-4 cursor-pointer"
-                                                x-bind:class="{'-rotate-90': detail === index}"
+                                            <button
+                                                type="button"
+                                                class="cursor-pointer"
+                                                title="{{ __('Details') }}"
+                                                aria-label="{{ __('Details') }}"
+                                                x-bind:aria-expanded="(detail === index).toString()"
                                                 x-on:click="detail === index ? detail = null : detail = index"
-                                            />
+                                            >
+                                                <x-icon
+                                                    name="chevron-left"
+                                                    class="h-4 w-4"
+                                                    x-bind:class="{'-rotate-90': detail === index}"
+                                                />
+                                            </button>
                                         </div>
                                     </div>
                                     <div
@@ -547,7 +576,7 @@
                                 name="right"
                                 class="relative flex h-2 w-2 items-center"
                             >
-                                <button type="button" class="cursor-pointer" x-on:click.stop="removeFilter(index, orIndex)">
+                                <button type="button" class="cursor-pointer" title="{{ __('Remove filter') }}" aria-label="{{ __('Remove filter') }}" x-on:click.stop="removeFilter(index, orIndex)">
                                     <x-icon name="x-mark" class="h-4 w-4" />
                                 </button>
                             </x-slot>
@@ -567,6 +596,8 @@
                     type="button"
                     class="ml-auto shrink-0 cursor-pointer rounded p-0.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20"
                     x-on:click.stop="removeFilterGroup(orIndex)"
+                    title="{{ __('Remove filter group') }}"
+                    aria-label="{{ __('Remove filter group') }}"
                 >
                     <x-icon name="x-mark" class="h-5 w-5" />
                 </button>
