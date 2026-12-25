@@ -1200,8 +1200,9 @@ describe('addDynamicJoin', function (): void {
         // "1066 Not unique table/alias: 'posts'"
         $results = $query->orderBy($relatedTable . '.title')->get();
 
-        expect($results)->toHaveCount(1)
-            ->and($results->first()->child_title)->toBe('Child Post');
+        // the post without a parent stays in the result and sorts first
+        expect($results)->toHaveCount(2)
+            ->and($results->last()->child_title)->toBe('Child Post');
     });
 
     it('aliases every hop of a path that walks the same table twice', function (): void {
@@ -1226,8 +1227,9 @@ describe('addDynamicJoin', function (): void {
 
         $results = $query->orderBy($relatedTable . '.title')->get();
 
-        expect($results)->toHaveCount(1)
-            ->and($results->first()->child_title)->toBe('Child');
+        // posts without a grandparent stay in the result and sort first
+        expect($results)->toHaveCount(3)
+            ->and($results->last()->child_title)->toBe('Child');
     });
 
     it('aliases a second join of the same table on one query, as a multi sort does', function (): void {

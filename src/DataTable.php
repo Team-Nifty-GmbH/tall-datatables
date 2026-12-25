@@ -572,6 +572,7 @@ class DataTable extends Component
         $this->dataLoadedThisRequest = true;
         $this->resolvedFormatters = null;
         $this->cachedViewData = null;
+        $this->perPage = min($this->perPage, $this->maxPerPage());
 
         // Islands handle the DOM update — skip the full component re-render
         // to avoid sending 600KB+ of unchanged sidebar/modal HTML.
@@ -583,7 +584,8 @@ class DataTable extends Component
             && $this->activeLayout !== 'kanban'
             && $this->islandCacheValid();
 
-        $query = $this->buildSearch();
+        // Groups and lanes are built over all matching rows, a page of search hits is not enough.
+        $query = $this->buildSearch($this->isGrouped() || $this->activeLayout === 'kanban');
         $baseQuery = $query->clone();
 
         if ($this->isGrouped()) {
@@ -593,14 +595,10 @@ class DataTable extends Component
                 'groups' => $groupedData['groups'],
                 'groups_pagination' => $groupedData['groups_pagination'],
                 'data' => [],
-                'total' => array_sum(array_column($groupedData['groups'], 'count')),
+                'total' => $baseQuery->toBase()->getCountForPagination(),
             ]);
 
-            if ($aggregates = $this->getAggregate($baseQuery)) {
-                $this->data['aggregates'] = ! $this->search
-                    ? $this->formatAggregates($aggregates)
-                    : [];
-            }
+            $this->loadAggregates($baseQuery);
 
             $this->renderIslandsOrPage($useIslands);
 
@@ -626,11 +624,7 @@ class DataTable extends Component
             $this->selected = ['*'];
         }
 
-        if ($aggregates = $this->getAggregate($baseQuery)) {
-            $this->data['aggregates'] = ! $this->search
-                ? $this->formatAggregates($aggregates)
-                : [];
-        }
+        $this->loadAggregates($baseQuery);
 
         if ($this->data['links'] ?? false) {
             array_pop($this->data['links']);
@@ -714,6 +708,7 @@ class DataTable extends Component
         // Remove empty groups
         if (empty($this->userFilters[$groupIndex])) {
             array_splice($this->userFilters, $groupIndex, 1);
+            $this->dropTextFilterRow($groupIndex);
         }
 
         $this->userFilters = array_values($this->userFilters);
@@ -737,15 +732,11 @@ class DataTable extends Component
             }
         }
 
-        if (isset($this->textFilters[$groupIndex]) && empty($this->textFilters[$groupIndex])) {
-            unset($this->textFilters[$groupIndex]);
-        }
-
         // Remove the userFilters group before re-indexing both arrays
         // to keep textFilters and userFilters indices aligned
         array_splice($this->userFilters, $groupIndex, 1);
         $this->userFilters = array_values($this->userFilters);
-        $this->textFilters = array_values($this->textFilters);
+        $this->dropTextFilterRow($groupIndex);
         $this->cacheState();
         $this->loadData();
     }
@@ -1240,6 +1231,11 @@ class DataTable extends Component
         return 50;
     }
 
+    protected function maxPerPage(): int
+    {
+        return max((int) config('tall-datatables.max_per_page', 1000), 1);
+    }
+
     protected function resolveKanbanLanes(): array
     {
         $lanes = $this->kanbanLanes();
@@ -1271,6 +1267,26 @@ class DataTable extends Component
     protected function showRestoreButton(): bool
     {
         return method_exists(static::class, 'restore');
+    }
+
+    /**
+     * Remove the text filter row of a filter group that is gone and move the rows
+     * behind it up by one, so both lists keep sharing their index.
+     */
+    private function dropTextFilterRow(int $groupIndex): void
+    {
+        $this->migrateTextFiltersIfNeeded();
+
+        $rows = [];
+        foreach ($this->textFilters as $index => $row) {
+            if ($index === $groupIndex) {
+                continue;
+            }
+
+            $rows[$index > $groupIndex ? $index - 1 : $index] = $row;
+        }
+
+        $this->textFilters = $rows;
     }
 
     private function islandCacheValid(): bool
@@ -1313,6 +1329,22 @@ class DataTable extends Component
         }
 
         return in_array($col, $this->sortable);
+    }
+
+    private function loadAggregates(Builder $baseQuery): void
+    {
+        // a search shows no aggregates, so none are computed for it
+        if ($this->search) {
+            if ($this->aggregateEntries()) {
+                $this->data['aggregates'] = [];
+            }
+
+            return;
+        }
+
+        if ($aggregates = $this->getAggregate($baseQuery)) {
+            $this->data['aggregates'] = $this->formatAggregates($aggregates);
+        }
     }
 
     private function migrateTextFiltersIfNeeded(): void

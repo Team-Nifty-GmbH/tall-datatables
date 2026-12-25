@@ -261,12 +261,13 @@ trait SupportsRelations
                 // For belongsTo relationships
                 $foreignKey = $relation->getForeignKeyName();
                 $ownerKey = $relation->getOwnerKeyName();
-                $query->join($joinTarget, "$parentTable.$foreignKey", '=', "$relatedTable.$ownerKey");
+                // a left join, so rows without the relation stay in the result
+                $query->leftJoin($joinTarget, "$parentTable.$foreignKey", '=', "$relatedTable.$ownerKey");
             } elseif (method_exists($relation, 'getForeignKey') && method_exists($relation, 'getLocalKeyName')) {
                 // For hasOne and hasMany relationships
                 $foreignKey = $relation->getForeignKey();
                 $localKey = $relation->getLocalKeyName();
-                $query->join($joinTarget, "$relatedTable.$foreignKey", '=', "$parentTable.$localKey");
+                $query->leftJoin($joinTarget, "$relatedTable.$foreignKey", '=', "$parentTable.$localKey");
             } else {
                 return $model->getTable();
             }
@@ -464,17 +465,14 @@ trait SupportsRelations
                 $filterable[] = $enabledCol;
                 $this->getFilterValueList($enabledCol, $attributeInfo);
 
-                // only sortable if the field is not virtual
-                // and the relationInstance has getForeignKeyName or getForeignKey
+                // only sortable if the field is not virtual and the relation is a
+                // belongsTo: joining any other kind either repeats the parent row or
+                // has no single table to sort on
                 if (
                     ! $segments
                     || (
-                        $relationInstance
-                        && ! $isManyRelation
-                        && (
-                            method_exists($relationInstance, 'getForeignKeyName')
-                            || method_exists($relationInstance, 'getForeignKey')
-                        )
+                        $relationInstance instanceof BelongsTo
+                        && ! $relationInstance instanceof MorphTo
                     )
                 ) {
                     $sortable[] = $enabledCol;
@@ -580,7 +578,10 @@ trait SupportsRelations
         if (app(FormatterRegistry::class)->isEnum($attributeInfo->cast)) {
             $this->filterValueLists[$enabledCol] = array_map(fn ($enum) => [
                 'value' => $enum->value,
-                'label' => __(Str::headline($enum->name)),
+                // the same rule the cells follow, see EnumFormatter
+                'label' => method_exists($enum, 'label')
+                    ? $enum->label()
+                    : __(Str::headline($enum->name)),
             ], $attributeInfo->cast::cases());
         }
     }

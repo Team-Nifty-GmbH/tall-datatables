@@ -27,11 +27,12 @@ class Money implements CastsAttributes, HasFrontendFormatter
             return $model->getAttributeValue($key);
         }
 
-        $value = is_numeric($value) ? (string) $value : '0';
+        // Not bcmod: a float like -1.3E-8 casts to scientific notation, which bcmath rejects.
+        $value = is_numeric($value) ? (float) $value : 0.0;
 
-        return bccomp(bcmod($value, '1', 10), '0', 10) === 0
-            ? round((float) $value, 2)
-            : (float) $value;
+        return fmod($value, 1) === 0.0
+            ? round($value, 2)
+            : $value;
     }
 
     /**

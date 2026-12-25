@@ -26,7 +26,7 @@ trait SupportsExporting
     #[Renderless]
     public function export(array $columns = [], string $format = 'xlsx', bool $formatted = true): Response|BinaryFileResponse|StreamedResponse
     {
-        $query = $this->buildSearch();
+        $query = $this->buildSearch(unpaginated: true);
         $columns = array_filter($columns) ?: $this->enabledCols;
 
         // Accessor columns live in $appends; without them toArray() leaves the column empty.

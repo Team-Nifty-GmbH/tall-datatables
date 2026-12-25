@@ -31,6 +31,9 @@ use Throwable;
 
 trait BuildsQueries
 {
+    /** @internal Set for the one addFilter() call that receives a filter parseFilter() already converted */
+    private bool $filterIsParsed = false;
+
     /**
      * Apply server-side formatting to enabled columns using the FormatterRegistry.
      *
@@ -45,6 +48,9 @@ trait BuildsQueries
      */
     protected function addFilter(Builder $query, string|int $type, array|string $filter): void
     {
+        $parsed = $this->filterIsParsed;
+        $this->filterIsParsed = false;
+
         // Handle simple key-value filters like ['column_name' => 'value']
         if (is_string($filter)) {
             $filter = [
@@ -61,13 +67,27 @@ trait BuildsQueries
             return;
         }
 
-        $filter = $this->parseFilter($filter);
+        if (! $parsed) {
+            $filter = $this->parseFilter($filter);
+        }
 
         // Count columns (verified in constructWith) → has() / doesntHave() query
         if (! is_string($type) && $this->isCountColumn($filter['column'] ?? '')) {
             $relationName = Str::camel(Str::beforeLast($filter['column'], '_count'));
             $operator = $filter['operator'] ?? '=';
-            $value = (int) ($filter['value'] ?? 0);
+            $value = $filter['value'] ?? 0;
+
+            // A number typed without an operator arrives as like '%3%' and means that count.
+            if ($operator === 'like') {
+                $operator = '=';
+                $value = trim((string) $value, '%');
+            }
+
+            if (! in_array($operator, ['=', '!=', '<', '<=', '>', '>='], true) || is_array($value)) {
+                return;
+            }
+
+            $value = (int) $value;
 
             try {
                 if ($value === 0 && $operator === '=') {
@@ -115,7 +135,7 @@ trait BuildsQueries
 
                             $subQuery->whereDoesntHave($relation)
                                 ->orWhereHas($relation, function (Builder $relationQuery) use ($type, $filter) {
-                                    $this->addFilter($relationQuery, $type, $filter);
+                                    $this->addParsedFilter($relationQuery, $type, $filter);
 
                                     return $relationQuery;
                                 });
@@ -129,7 +149,7 @@ trait BuildsQueries
                     try {
                         $query->whereDoesntHave($filter['relation'], function (Builder $subQuery) use ($type, $filter) {
                             unset($filter['relation']);
-                            $this->addFilter($subQuery, $type, $filter);
+                            $this->addParsedFilter($subQuery, $type, $filter);
 
                             return $subQuery;
                         });
@@ -143,7 +163,7 @@ trait BuildsQueries
                             unset($filter['relation']);
 
                             if ($values === null) {
-                                $this->addFilter($subQuery, $type, $filter);
+                                $this->addParsedFilter($subQuery, $type, $filter);
 
                                 return $subQuery;
                             }
@@ -151,7 +171,7 @@ trait BuildsQueries
                             $subQuery->where(function (Builder $anyValue) use ($type, $filter, $values): void {
                                 foreach ($values as $value) {
                                     $anyValue->orWhere(function (Builder $oneValue) use ($type, $filter, $value): void {
-                                        $this->addFilter($oneValue, $type, ['value' => $value] + $filter);
+                                        $this->addParsedFilter($oneValue, $type, ['value' => $value] + $filter);
                                     });
                                 }
                             });
@@ -370,14 +390,23 @@ trait BuildsQueries
             $this->aggregatableRelationCols[] = $aggregatableRelationCol->alias;
         }
 
-        if ($this->search && method_exists($model, 'search') && ! $unpaginated) {
+        if ($this->search && method_exists($model, 'search')) {
             try {
-                $query = $this->getScoutSearch()->toEloquentBuilder($this->enabledCols, $this->perPage, $this->page);
+                if ($unpaginated) {
+                    // Every hit instead of the page shown, keys only. The engine caps the
+                    // list on its side (Meilisearch: maxTotalHits).
+                    $query = $model::query()->whereKey(
+                        data_get($this->getScoutSearch()->getScoutResults([], 10000, 1), 'ids', [])
+                    );
+                } else {
+                    $query = $this->getScoutSearch()
+                        ->toEloquentBuilder($this->enabledCols, $this->perPage, $this->page);
+                }
             } catch (Throwable) {
                 $query = $model::query();
                 $this->applyFallbackSearch($query, $this->search);
             }
-        } elseif ($this->search && ! $unpaginated) {
+        } elseif ($this->search) {
             $query = $model::query();
             $this->applyFallbackSearch($query, $this->search);
         } else {
@@ -437,7 +466,11 @@ trait BuildsQueries
 
         $this->applySessionFilter($query);
 
-        return $this->applyFilters($query);
+        $query = $this->applyFilters($query);
+
+        $this->applyOrderTiebreaker($query);
+
+        return $query;
     }
 
     protected function getIsSearchable(): bool
@@ -450,6 +483,45 @@ trait BuildsQueries
             'dt:searchable:' . $this->getModel(),
             fn () => in_array(Searchable::class, class_uses_recursive($this->getModel()))
         );
+    }
+
+    /**
+     * Count the rows of every lane with one query instead of one per lane. Each lane is
+     * compared the way its row query compares it, so the totals stay the same.
+     *
+     * @return array<int|string, int> empty when the query cannot be counted this way
+     */
+    protected function getKanbanLaneTotals(Builder $query, string $kanbanColumn, array $lanes): array
+    {
+        $base = (clone $query)->reorder()->toBase();
+
+        // these read the select list, which the count replaces
+        if (! $lanes || $base->groups || $base->havings || $base->unions || $base->distinct) {
+            return [];
+        }
+
+        $column = $base->getGrammar()->wrap($kanbanColumn);
+        $lanes = array_values($lanes);
+
+        $base->columns = null;
+        $base->bindings['select'] = [];
+
+        foreach ($lanes as $index => $lane) {
+            $base->selectRaw('sum(case when ' . $column . ' = ? then 1 else 0 end) as lane_' . $index, [$lane]);
+        }
+
+        try {
+            $row = (array) $base->first();
+        } catch (QueryException) {
+            return [];
+        }
+
+        $totals = [];
+        foreach ($lanes as $index => $lane) {
+            $totals[$lane] = (int) ($row['lane_' . $index] ?? 0);
+        }
+
+        return $totals;
     }
 
     protected function getPaginator(LengthAwarePaginator $paginator): LengthAwarePaginator
@@ -532,11 +604,14 @@ trait BuildsQueries
                 $allItems = collect();
                 $existingMeta = $this->kanbanLaneMeta;
 
+                $laneTotals = $this->getKanbanLaneTotals($query, $kanbanColumn, $lanes);
+
                 foreach ($lanes as $lane) {
-                    $laneLimit = $existingMeta[$lane]['loaded'] ?? $perLane;
+                    $laneLimit = min((int) ($existingMeta[$lane]['loaded'] ?? $perLane), $this->maxPerPage());
                     $laneQuery = clone $query;
                     $laneItems = $laneQuery->where($kanbanColumn, $lane)->limit($laneLimit)->get();
-                    $laneTotal = (clone $query)->where($kanbanColumn, $lane)->count();
+                    $laneTotal = $laneTotals[$lane]
+                        ?? (clone $query)->where($kanbanColumn, $lane)->count();
 
                     $allItems = $allItems->merge($laneItems);
                     $this->kanbanLaneMeta[$lane] = [
@@ -865,19 +940,31 @@ trait BuildsQueries
         $displayTz = $this->getDisplayTimezone();
         $dbTz = $this->getDatabaseTimezone();
 
+        // A day given without a time stands for the whole day on a date column: as an upper
+        // bound it reaches to its last second, and asked for with '=' it becomes a range.
+        $operator = $filter['operator'] ?? '=';
+        $spansDays = $this->isDateColumn($column) && in_array($operator, ['=', '<=', 'between'], true);
+        $dayEnd = null;
+
         $filter['value'] = collect($filter['value'])
-            ->map(function ($value) use ($column, $displayTz, $dbTz) {
+            ->map(function ($value, $index) use ($column, $displayTz, $dbTz, $operator, $spansDays, &$dayEnd) {
+                $dayOnly = function (Carbon $day) use ($index, $dbTz, $operator, $spansDays, &$dayEnd): string {
+                    $dayEnd = $day->copy()->endOfDay()->setTimezone($dbTz)->format('Y-m-d H:i:s');
+
+                    if ($spansDays && ($operator === '<=' || ($operator === 'between' && $index === 1))) {
+                        return $dayEnd;
+                    }
+
+                    return $day->startOfDay()->setTimezone($dbTz)->format('Y-m-d H:i:s');
+                };
+
                 if (is_string($value) && ! is_numeric($value)) {
                     $dateFormats = ['d.m.Y', 'd/m/Y', 'm/d/Y', 'Y-m-d'];
                     $dateTimeFormats = ['d.m.Y H:i', 'd/m/Y H:i', 'Y-m-d H:i:s', 'd.m.Y H:i:s', 'd/m/Y H:i:s'];
 
                     foreach ($dateFormats as $format) {
                         try {
-                            $date = Carbon::createFromFormat($format, $value, $displayTz)
-                                ->startOfDay()
-                                ->setTimezone($dbTz);
-
-                            return $date->format('Y-m-d H:i:s');
+                            return $dayOnly(Carbon::createFromFormat($format, $value, $displayTz));
                         } catch (InvalidFormatException) {
                             continue;
                         }
@@ -903,7 +990,7 @@ trait BuildsQueries
                             $hasTime = preg_match('/\d{1,2}:\d{2}/', $value);
 
                             if (! $hasTime) {
-                                $date = $date->startOfDay();
+                                return $dayOnly($date);
                             }
 
                             return $date->setTimezone($dbTz)->format('Y-m-d H:i:s');
@@ -921,6 +1008,12 @@ trait BuildsQueries
 
                 $functionPrefix = $value['calculation']['operator'] === '-' ? 'sub' : 'add';
                 $functionSuffix = ucfirst($value['calculation']['unit']);
+
+                // One month back from the 31st must not run over into the following month,
+                // the same goes for quarters and years.
+                if (in_array(Str::singular(strtolower($functionSuffix)), ['month', 'quarter', 'year'])) {
+                    $functionSuffix .= 'NoOverflow';
+                }
 
                 if (
                     array_key_exists('is_start_of', $value['calculation'])
@@ -942,6 +1035,11 @@ trait BuildsQueries
                 }
             })
             ->all();
+
+        if ($spansDays && $operator === '=' && $dayEnd && count($filter['value']) === 1) {
+            $filter['operator'] = 'between';
+            $filter['value'][] = $dayEnd;
+        }
 
         $filter['value'] = count($filter['value']) === 1
             ? $filter['value'][0]
@@ -1083,10 +1181,30 @@ trait BuildsQueries
         return $filters;
     }
 
+    /**
+     * Add a filter to a relation subquery. Its values went through parseFilter() with the
+     * relation column already, a second pass would shift dates between the timezones again.
+     */
+    private function addParsedFilter(Builder $query, string|int $type, array $filter): void
+    {
+        $this->filterIsParsed = true;
+        $this->addFilter($query, $type, $filter);
+    }
+
     private function applyFallbackSearch(Builder $query, string $search): void
     {
-        $query->where(function (Builder $q) use ($search): void {
+        $schema = SchemaInfo::forModel($this->getModel());
+
+        $query->where(function (Builder $q) use ($search, $schema): void {
             foreach ($this->enabledCols as $col) {
+                // accessors and relation counts are no columns of the table
+                if (
+                    $this->isComputedColumn($col)
+                    || (str_ends_with($col, '_count') && $schema->relation(Str::camel(Str::beforeLast($col, '_count'))))
+                ) {
+                    continue;
+                }
+
                 if (str_contains($col, '.')) {
                     $parts = explode('.', $col);
                     $column = array_pop($parts);
@@ -1159,6 +1277,12 @@ trait BuildsQueries
 
             $filter = $this->parseFilter($aggregatableRelationCol);
 
+            if ($filter['operator'] === 'between' && is_array($filter['value'])) {
+                $builder->havingBetween($filter['column'], $filter['value']);
+
+                continue;
+            }
+
             $builder->having($filter['column'], $filter['operator'], $filter['value']);
         }
 
@@ -1227,6 +1351,32 @@ trait BuildsQueries
     }
 
     /**
+     * Rows with equal sort values have no defined order, so pages and chunked exports
+     * could repeat one row and skip another. The key as the last order settles it.
+     */
+    private function applyOrderTiebreaker(Builder $query): void
+    {
+        $base = $query->getQuery();
+
+        // A grouped or distinct query may only order by what it groups or selects.
+        if (! $base->orders || $base->groups || $base->distinct || $base->unions) {
+            return;
+        }
+
+        $key = $this->modelTable . '.' . $this->modelKeyName;
+
+        foreach ($base->orders as $order) {
+            if (in_array($order['column'] ?? null, [$key, $this->modelKeyName], true)) {
+                return;
+            }
+        }
+
+        // The direction of the last order, so an index on (sort column, key) serves both.
+        // A raw order has none and falls back to ascending.
+        $query->orderBy($key, data_get(end($base->orders), 'direction', 'asc'));
+    }
+
+    /**
      * Apply session filters to the query if present.
      */
     private function applySessionFilter(Builder $query): void
@@ -1248,6 +1398,9 @@ trait BuildsQueries
 
                 $sessionFilter->store();
             }
+        } else {
+            // the stored filter is gone (expired or flushed), so its name goes with it
+            $this->sessionFilter = [];
         }
     }
 
@@ -1264,14 +1417,19 @@ trait BuildsQueries
             $orderAsc = $this->orderAsc;
         }
 
-        if ($orderBy || ! $this->isSortable()) {
+        $multiSort = array_filter(
+            $this->userMultiSort,
+            fn (array $sort): bool => $this->isValidSortColumn($sort['column'])
+        );
+
+        // The newest first default would stay in front of a column that was added as the
+        // first sort, which then changes nothing.
+        if ($orderBy || (! $this->isSortable() && ! $multiSort)) {
             $this->applyOrderBy($query, $orderBy, $orderAsc);
         }
 
-        foreach ($this->userMultiSort as $sort) {
-            if ($this->isValidSortColumn($sort['column'])) {
-                $this->applyOrderBy($query, $sort['column'], $sort['asc']);
-            }
+        foreach ($multiSort as $sort) {
+            $this->applyOrderBy($query, $sort['column'], $sort['asc']);
         }
     }
 

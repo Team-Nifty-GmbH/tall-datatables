@@ -22,6 +22,12 @@ class DataTableExport
 {
     use ExportsData;
 
+    /**
+     * Up to this many cells a sheet is built in memory, which takes roughly 1 MB per
+     * thousand cells. Larger exports spool their cells to disk.
+     */
+    protected const IN_MEMORY_CELL_LIMIT = 10000;
+
     private const CHUNK_SIZE = 250;
 
     private const XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -88,6 +94,13 @@ class DataTableExport
         }
     }
 
+    private function fitsInMemory(): bool
+    {
+        $cells = $this->builder->toBase()->getCountForPagination() * max(count($this->exportColumns), 1);
+
+        return $cells <= static::IN_MEMORY_CELL_LIMIT;
+    }
+
     private function writeHeadings(Worksheet $sheet): void
     {
         $headings = $this->headings();
@@ -119,12 +132,18 @@ class DataTableExport
 
     private function writeXlsxTo(string $target): void
     {
-        // Spool PhpSpreadsheet's cell collection to disk so a multi-thousand
-        // row export does not have to fit every Cell object in PHP memory.
+        // Spool PhpSpreadsheet's cell collection to disk so a large export does not
+        // have to fit every Cell object in PHP memory. The disk cache writes one file
+        // per cell, which is far slower than memory, so smaller exports stay in memory.
         $previousCache = Settings::getCache();
         $cacheDirectory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'tdt-export-' . bin2hex(random_bytes(8));
-        $cache = new Repository(new FileStore(new Filesystem(), $cacheDirectory));
-        Settings::setCache($cache);
+        $cache = $this->fitsInMemory()
+            ? null
+            : new Repository(new FileStore(new Filesystem(), $cacheDirectory));
+
+        if ($cache) {
+            Settings::setCache($cache);
+        }
 
         $spreadsheet = new Spreadsheet();
 
@@ -140,9 +159,11 @@ class DataTableExport
             $spreadsheet->disconnectWorksheets();
             unset($spreadsheet);
 
-            $cache->clear();
-            Settings::setCache($previousCache);
-            @rmdir($cacheDirectory);
+            if ($cache) {
+                $cache->clear();
+                Settings::setCache($previousCache);
+                @rmdir($cacheDirectory);
+            }
         }
     }
 }

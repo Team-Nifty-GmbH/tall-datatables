@@ -17,7 +17,12 @@ class PercentageFormatter implements Formatter
             return '';
         }
 
-        $floatValue = (float) bcmul((string) $value, (string) $this->multiplier, 10);
+        // bcmath rejects scientific notation, which is how small and large floats print.
+        $number = is_float($value) || stripos((string) $value, 'e') !== false
+            ? number_format((float) $value, 10, '.', '')
+            : (string) $value;
+
+        $floatValue = (float) bcmul($number, (string) $this->multiplier, 10);
 
         if (! $this->progressBar) {
             $decimals = fmod($floatValue, 1) === 0.0 ? 0 : 2;
