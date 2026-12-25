@@ -434,6 +434,35 @@ describe('HasEloquentListeners – eloquentEventOccurred', function (): void {
     });
 });
 
+describe('HasEloquentListeners – eloquentEventOccurred handlers', function (): void {
+    it('only runs the handlers of the listener map', function (string $event, Closure $payload): void {
+        $post = BroadcastablePost::create([
+            'user_id' => $this->user->getKey(),
+            'title' => 'Kept Post',
+            'content' => 'Content',
+            'is_published' => true,
+        ]);
+
+        $testable = mountAndLoadData();
+        $instance = $testable->instance();
+        $instance->hasSidebar = false;
+
+        $instance->eloquentEventOccurred($event, $payload($post));
+
+        expect($instance->data['total'])->toBe(1)
+            ->and($instance->userOrderBy)->toBe('')
+            ->and($instance->filters)->toBe([])
+            ->and($instance->isSelectable)->toBeFalse()
+            ->and($instance->hasSidebar)->toBeFalse();
+    })->with([
+        'public method' => ['loadFilter', fn () => ['userOrderBy' => 'title']],
+        'protected method' => ['setData', fn () => ['total' => 0, 'data' => []]],
+        'fill on locked properties' => ['fill', fn () => ['filters' => [['id', '=', 0]], 'isSelectable' => true]],
+        'reset of a locked property' => ['reset', fn () => ['hasSidebar']],
+        'handler by its method name' => ['echoDeleted', fn (BroadcastablePost $post) => ['model' => ['id' => $post->getKey()]]],
+    ]);
+});
+
 describe('HasEloquentListeners – refreshData', function (): void {
     it('reloads the full dataset', function (): void {
         BroadcastablePost::create([
