@@ -25,7 +25,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: 2.x
           fetch-depth: 0
 
       - name: Verify tag does not exist
@@ -47,7 +47,7 @@ jobs:
         run: npm run build
 
       - name: Determine previous tag
-        run: echo "PREV_TAG=$(git tag --sort=-version:refname | head -1)" >> $GITHUB_ENV
+        run: echo "PREV_TAG=$(git tag --list 'v2.*' --sort=-version:refname | head -1)" >> $GITHUB_ENV
 
       - name: Create release tag
         run: |
@@ -61,4 +61,4 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create v${{ env.VERSION }} --title "v${{ env.VERSION }}" --generate-notes --notes-start-tag "${{ env.PREV_TAG }}"
+        run: gh release create v${{ env.VERSION }} --title "v${{ env.VERSION }}" --latest=false --generate-notes --notes-start-tag "${{ env.PREV_TAG }}"
