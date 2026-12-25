@@ -32,7 +32,7 @@ it('offers to load more only while rows are left', function (string $table): voi
     expect($html)->not->toContain(__('Loading...'))
         ->toContain(__('Load more'))
         ->toContain('wire:click="loadMore()"');
-})->with([PostDataTable::class, GridPostDataTable::class]);
+})->with([[PostDataTable::class], [GridPostDataTable::class]]);
 
 it('shows no load more button once every row is loaded', function (string $table): void {
     insertPosts(3, $this->user->getKey());
@@ -41,7 +41,7 @@ it('shows no load more button once every row is loaded', function (string $table
 
     expect($html)->not->toContain(__('Loading...'))
         ->not->toContain(__('Load more'));
-})->with([PostDataTable::class, GridPostDataTable::class]);
+})->with([[PostDataTable::class], [GridPostDataTable::class]]);
 
 it('says so when the row cap of infinite scroll is reached', function (): void {
     insertPosts(1001, $this->user->getKey());
@@ -61,7 +61,7 @@ it('leaves the footer to the group pagination on a grouped table', function (str
         ->not->toContain('Narrow the search or the filters');
 
     expect(footerHtml($component->set('perPage', 15)->call('loadData')))->not->toContain(__('Load more'));
-})->with([PostDataTable::class, GridPostDataTable::class]);
+})->with([[PostDataTable::class], [GridPostDataTable::class]]);
 
 it('lists the active page size in the per page select', function (): void {
     insertPosts(30, $this->user->getKey());
