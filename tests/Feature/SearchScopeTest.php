@@ -65,6 +65,16 @@ describe('search through a search engine', function (): void {
             ->and($data['data'])->toHaveCount(2);
     });
 
+    it('sorts the hits by a column of a relation', function (): void {
+        $component = Livewire::test(PagedScoutPostDataTable::class)
+            ->set('enabledCols', ['title', 'user.name'])
+            ->set('search', 'Hit')
+            ->call('sortTable', 'user.name');
+
+        expect($component->get('userOrderBy'))->toBe('user.name')
+            ->and(array_column($component->instance()->getDataForTesting()['data'], 'title'))->toBe(['Hit 1', 'Hit 2']);
+    });
+
     it('selects every hit when everything is selected', function (): void {
         $component = Livewire::test(PagedScoutPostDataTable::class)
             ->set('search', 'Hit')
