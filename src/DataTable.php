@@ -21,6 +21,7 @@ use TeamNiftyGmbH\DataTable\Helpers\SchemaInfo;
 use TeamNiftyGmbH\DataTable\Helpers\SessionFilter;
 use TeamNiftyGmbH\DataTable\ModelInfo\Attribute;
 use TeamNiftyGmbH\DataTable\Traits\DataTables\BuildsQueries;
+use TeamNiftyGmbH\DataTable\Traits\DataTables\GuardsLockedProperties;
 use TeamNiftyGmbH\DataTable\Traits\DataTables\StoresSettings;
 use TeamNiftyGmbH\DataTable\Traits\DataTables\SupportsAggregation;
 use TeamNiftyGmbH\DataTable\Traits\DataTables\SupportsExporting;
@@ -32,7 +33,7 @@ use Throwable;
 
 class DataTable extends Component
 {
-    use BuildsQueries, Interactions, StoresSettings, SupportsAggregation, SupportsExporting, SupportsGrouping,
+    use BuildsQueries, GuardsLockedProperties, Interactions, StoresSettings, SupportsAggregation, SupportsExporting, SupportsGrouping,
         SupportsRelations, SupportsSelecting, SupportsSorting;
 
     /**
@@ -655,6 +656,10 @@ class DataTable extends Component
         }
 
         foreach ($properties as $property => $value) {
+            if (! is_string($property) || ! $this->isLoadableProperty($property)) {
+                continue;
+            }
+
             $this->{$property} = $value;
         }
 
