@@ -65,6 +65,33 @@ describe('search through a search engine', function (): void {
             ->and($data['data'])->toHaveCount(2);
     });
 
+    it('counts every hit a column filter leaves as selected', function (): void {
+        $component = Livewire::test(PagedScoutPostDataTable::class)
+            ->set('search', 'Hit')
+            ->call('setTextFilter', 'is_published', '0')
+            ->set('selected', ['*']);
+
+        expect($component->instance()->getSelectedValues())->toHaveCount(3)
+            ->and($component->get('wildcardSelectTotal'))->toBe(3);
+    });
+
+    it('quotes the table in the order of the hits', function (): void {
+        $builder = (new Tests\Fixtures\Support\PagedScoutBuilder(new Tests\Fixtures\Models\SearchablePost(), 'Hit'))
+            ->toEloquentBuilder();
+
+        expect($builder->toSql())->toContain('FIELD("posts"."id", ');
+    });
+
+    it('sorts the hits by a column of a relation', function (): void {
+        $component = Livewire::test(PagedScoutPostDataTable::class)
+            ->set('enabledCols', ['title', 'user.name'])
+            ->set('search', 'Hit')
+            ->call('sortTable', 'user.name');
+
+        expect($component->get('userOrderBy'))->toBe('user.name')
+            ->and(array_column($component->instance()->getDataForTesting()['data'], 'title'))->toBe(['Hit 1', 'Hit 2']);
+    });
+
     it('selects every hit when everything is selected', function (): void {
         $component = Livewire::test(PagedScoutPostDataTable::class)
             ->set('search', 'Hit')

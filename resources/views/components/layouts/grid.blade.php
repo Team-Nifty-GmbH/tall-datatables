@@ -71,9 +71,17 @@
                     sm
                     loading="showSidebar"
                     icon="cog-6-tooth"
+                    :title="__('Table settings')"
+                    :aria-label="__('Table settings')"
                     x-on:click="$wire.showSidebar().then(() => {$tsui.open.slide('data-table-sidebar-' + $wire.id.toLowerCase());})"
                 />
             @endif
+        </div>
+    @endif
+
+    @if ($isSelectable && $selectedActions)
+        <div class="flex pb-2">
+            <x-tall-datatables::layouts.partials.selected-actions :selected-actions="$selectedActions" show-count />
         </div>
     @endif
 
@@ -94,6 +102,10 @@
         @php extract($this->getIslandData()); @endphp
         @if (! $this->initialized)
             <div class="h-24 w-full p-8"></div>
+        @elseif ($this->data['error'] ?? false)
+            <div class="w-full p-8">
+                <x-tall-datatables::layouts.partials.load-error />
+            </div>
         @elseif (empty($this->data['data'] ?? []))
             <div class="h-24 w-full p-8">
                 <div class="flex w-full flex-col items-center dark:text-gray-50">
@@ -121,16 +133,18 @@
                         @if ($isSelectable)
                             <div
                                 x-on:click.stop
-                                x-show="hover"
-                                x-cloak
-                                x-transition.opacity.duration.150ms
-                                class="absolute top-2 left-2 z-10"
+                                {{-- Hover does not exist on a touch screen and a tap opens the card, so the box also shows on coarse pointers, on keyboard focus and as soon as anything is selected. --}}
+                                class="absolute top-2 left-2 z-10 opacity-0 transition-opacity duration-150 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100"
+                                x-bind:class="(hover || $wire.selected.length > 0) && 'opacity-100!'"
                                 {{ $selectAttributes }}
                             >
-                                <x-checkbox
-                                    value="{{ $record[$modelKeyName] ?? $index }}"
-                                    wire:model.number="selected"
-                                    sm
+                                @php $recordKey = json_encode($record[$modelKeyName] ?? $index); @endphp
+                                {{-- same input as the flat row: it knows the select all wildcard, wire:model on "selected" does not --}}
+                                <input
+                                    type="checkbox"
+                                    class="form-checkbox dark:border-dark-600/50 border-1 dark:bg-dark-800 rounded border-gray-200 bg-white ring-0 ring-offset-0 focus:ring-0 focus:ring-offset-0 h-4 w-4 text-primary-500 focus:ring-primary-500 dark:ring-offset-dark-900"
+                                    x-on:click.stop="$wire.toggleSelected({{ $recordKey }})"
+                                    x-bind:checked="$wire.selected.includes('*') ? !$wire.wildcardSelectExcluded.includes({{ $recordKey }}) : $wire.selected.includes({{ $recordKey }})"
                                 />
                             </div>
                         @endif
@@ -138,15 +152,16 @@
                         @if ($rowActions || ($showRestoreButton && $allowSoftDeletes))
                             <div
                                 x-on:click.stop
-                                x-show="hover || actionsOpen"
-                                x-cloak
-                                x-transition.opacity.duration.150ms
-                                class="absolute top-2 right-2 z-20"
+                                class="absolute top-2 right-2 z-20 opacity-0 transition-opacity duration-150 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100"
+                                x-bind:class="(hover || actionsOpen) && 'opacity-100!'"
                             >
                                 <button
                                     type="button"
                                     class="cursor-pointer rounded-full bg-white/80 p-1 text-gray-600 shadow-sm backdrop-blur-sm transition-colors hover:bg-white hover:text-gray-900 dark:bg-secondary-800/80 dark:text-gray-400 dark:hover:bg-secondary-800 dark:hover:text-gray-200"
                                     x-on:click="actionsOpen = !actionsOpen"
+                                    x-bind:aria-expanded="actionsOpen.toString()"
+                                    title="{{ __('Actions') }}"
+                                    aria-label="{{ __('Actions') }}"
                                 >
                                     <x-icon name="ellipsis-vertical" class="h-5 w-5" />
                                 </button>
@@ -242,11 +257,8 @@
             </div>
         @endif
     @else
-        <div
-            x-intersect:enter="$wire.initialized && $wire.loadMore()"
-            class="w-full pt-3"
-        >
-            <x-button color="secondary" flat loading="loadMore" delay="longer" class="w-full" :text="__('Loading...')" />
+        <div class="w-full pt-3">
+            <x-tall-datatables::layouts.partials.load-more />
         </div>
     @endif
     @endisland

@@ -43,7 +43,14 @@
             color="secondary"
             light
             loading="resetLayout"
-            x-on:click="resetLayout()"
+            x-on:click="
+                $tsui.interaction('dialog')
+                    .wireable($wire.__instance.id)
+                    .warning({{ \Illuminate\Support\Js::from(__('Reset Layout')) }}, {{ \Illuminate\Support\Js::from(__('Columns, order, widths and filters of this table are reset to the default.')) }})
+                    .confirm({{ \Illuminate\Support\Js::from(__('Reset Layout')) }}, () => resetLayout())
+                    .cancel({{ \Illuminate\Support\Js::from(__('Cancel')) }})
+                    .send()
+            "
             :text="__('Reset Layout')"
         />
         @if($this->canSaveDefaultColumns())
@@ -71,7 +78,7 @@
     <div
         class="pt-3 text-sm font-medium text-gray-700 dark:text-gray-50"
     >
-        <nav class="flex items-center overflow-x-auto" aria-label="Breadcrumb">
+        <nav class="flex items-center overflow-x-auto" aria-label="{{ __('Breadcrumb') }}">
             <ol class="flex items-center gap-1 text-sm">
                 <li>
                     <x-button

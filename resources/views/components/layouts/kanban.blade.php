@@ -73,6 +73,8 @@
                     sm
                     loading="showSidebar"
                     icon="cog-6-tooth"
+                    :title="__('Table settings')"
+                    :aria-label="__('Table settings')"
                     x-on:click="$wire.showSidebar().then(() => {$tsui.open.slide('data-table-sidebar-' + $wire.id.toLowerCase());})"
                 />
             @endif
@@ -104,7 +106,11 @@
             });
         @endphp
 
-        @if (empty($records))
+        @if ($this->data['error'] ?? false)
+            <div class="w-full p-8">
+                <x-tall-datatables::layouts.partials.load-error />
+            </div>
+        @elseif (empty($records))
             <div class="flex min-h-48 items-center justify-center py-12">
                 <div class="text-center">
                     <div class="text-5xl">
@@ -185,7 +191,7 @@
                                     @if ($rowActions)
                                         <div
                                             x-on:click.stop
-                                            class="absolute top-1 z-10 opacity-0 transition-opacity group-hover:opacity-100"
+                                            class="absolute top-1 z-10 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100"
                                             style="right: 4px"
                                             x-bind:class="actionsOpen && 'opacity-100!'"
                                         >
@@ -193,6 +199,9 @@
                                                 type="button"
                                                 class="dark:bg-secondary-800/80 dark:hover:bg-secondary-800 cursor-pointer rounded-full bg-white/80 p-0.5 text-gray-500 shadow-sm backdrop-blur-sm transition-colors hover:bg-white hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200"
                                                 x-on:click="actionsOpen = !actionsOpen"
+                                                x-bind:aria-expanded="actionsOpen.toString()"
+                                                title="{{ __('Actions') }}"
+                                                aria-label="{{ __('Actions') }}"
                                             >
                                                 <x-icon
                                                     name="ellipsis-vertical"

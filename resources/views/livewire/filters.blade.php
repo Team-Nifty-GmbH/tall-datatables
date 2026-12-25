@@ -88,7 +88,7 @@
         </div>
 
         <x-button
-            :text="__('Add Filter')"
+            :text="__('Add filter')"
             color="primary"
             icon="plus"
             x-on:click="addFilter()"

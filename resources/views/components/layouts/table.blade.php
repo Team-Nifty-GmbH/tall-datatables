@@ -23,6 +23,12 @@
     class="mt-3 flex flex-col"
     x-data="{ showSelectedActions: false }"
 >
+    {{-- The selected actions live in the filter row. A table without that row still lets rows be ticked, so they move up here. --}}
+    @if ($isSelectable && $selectedActions && ! ($hasHead && $isFilterable && $showFilterInputs))
+        <div class="flex pb-2">
+            <x-tall-datatables::layouts.partials.selected-actions :selected-actions="$selectedActions" show-count />
+        </div>
+    @endif
     <div class="relative overflow-x-auto shadow-sm sm:rounded-lg">
         <table class="dark:bg-secondary-800 min-w-full border-collapse bg-white text-sm text-gray-500 dark:text-gray-50"
             x-effect="syncColWidths($el)"
@@ -81,6 +87,7 @@
                                 :wrap="$this::$wrapColumnLabels"
                                 x-bind:class="{!! $headColClass !!}"
                                 x-bind:data-column="col"
+                                x-bind:aria-sort="$wire.userOrderBy === col ? ($wire.userOrderAsc ? 'ascending' : 'descending') : null"
                                 x-bind:style="($wire.stickyCols || []).includes(col) ? 'z-index: 2' : 'z-index: 1'"
                                 :attributes="$tableHeadColAttributes"
                             >
@@ -89,6 +96,11 @@
                                         class="flex flex-row items-center space-x-1.5"
                                         x-bind:class="($wire.sortable || []).includes(col) || ($wire.sortable || []).includes('*') ? 'cursor-pointer' : ''"
                                         x-on:click="(($wire.sortable || []).includes(col) || ($wire.sortable || []).includes('*')) && $wire.sortTable(col, $event.shiftKey)"
+                                        {{-- A div takes no focus on its own: a sortable heading acts as a button for the keyboard too, the label keeps the look of the heading. --}}
+                                        x-bind:role="($wire.sortable || []).includes(col) || ($wire.sortable || []).includes('*') ? 'button' : null"
+                                        x-bind:tabindex="($wire.sortable || []).includes(col) || ($wire.sortable || []).includes('*') ? 0 : null"
+                                        x-on:keydown.enter.prevent="(($wire.sortable || []).includes(col) || ($wire.sortable || []).includes('*')) && $wire.sortTable(col, $event.shiftKey)"
+                                        x-on:keydown.space.prevent="(($wire.sortable || []).includes(col) || ($wire.sortable || []).includes('*')) && $wire.sortTable(col, $event.shiftKey)"
                                     >
                                         {{-- A cut off label has to stay readable somehow, so it names itself on hover. --}}
                                         <span
@@ -123,12 +135,13 @@
                                         </template>
                                     </div>
                                     @if ($hasStickyCols)
-                                        <div class="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity"
-                                             x-bind:class="($wire.stickyCols || []).includes(col) && 'opacity-100!'"
-                                        >
-                                            <svg
-                                                class="text-gray-300 hover:text-gray-500 cursor-pointer transition-colors"
-                                                x-bind:class="($wire.stickyCols || []).includes(col) ? 'text-primary-500! hover:text-primary-600!' : ''"
+                                        <button
+                                            type="button"
+                                            class="h-3.5 w-3.5 shrink-0 cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100 transition-opacity"
+                                            x-bind:class="($wire.stickyCols || []).includes(col) && 'opacity-100!'"
+                                            x-bind:aria-pressed="($wire.stickyCols || []).includes(col).toString()"
+                                            aria-label="{{ __('Pin column') }}"
+                                            title="{{ __('Pin column') }}"
                                                 x-on:click="
                                                     let cols = [...($wire.stickyCols || [])];
                                                     if (cols.includes(col)) {
@@ -138,6 +151,10 @@
                                                     }
                                                     $wire.stickyCols = cols;
                                                 "
+                                        >
+                                            <svg
+                                                class="text-gray-300 hover:text-gray-500 transition-colors"
+                                                x-bind:class="($wire.stickyCols || []).includes(col) ? 'text-primary-500! hover:text-primary-600!' : ''"
                                                 xmlns="http://www.w3.org/2000/svg"
                                                 width="100%"
                                                 height="100%"
@@ -148,16 +165,23 @@
                                                     d="M235.32,81.37,174.63,20.69a16,16,0,0,0-22.63,0L98.37,74.49c-10.66-3.34-35-7.37-60.4,13.14a16,16,0,0,0-1.29,23.78L85,159.71,42.34,202.34a8,8,0,0,0,11.32,11.32L96.29,171l48.29,48.29A16,16,0,0,0,155.9,224c.38,0,.75,0,1.13,0a15.93,15.93,0,0,0,11.64-6.33c19.64-26.1,17.75-47.32,13.19-60L235.33,104A16,16,0,0,0,235.32,81.37ZM224,92.69h0l-57.27,57.46a8,8,0,0,0-1.49,9.22c9.46,18.93-1.8,38.59-9.34,48.62L48,100.08c12.08-9.74,23.64-12.31,32.48-12.31A40.13,40.13,0,0,1,96.81,91a8,8,0,0,0,9.25-1.51L163.32,32,224,92.68Z"
                                                 ></path>
                                             </svg>
-                                        </div>
+                                        </button>
                                     @endif
                                     @if ($isFilterable && ! $showFilterInputs)
-                                        <x-icon
-                                            name="funnel"
-                                            class="h-4 w-4 cursor-pointer"
-                                            wire:target="showSidebar"
-                                            wire:loading.class="animate-spin"
+                                        <button
+                                            type="button"
+                                            class="cursor-pointer"
+                                            aria-label="{{ __('Filters') }}"
+                                            title="{{ __('Filters') }}"
                                             x-on:click="$wire.showSidebar().then(() => {$tsui.open.slide('data-table-sidebar-' + $wire.id.toLowerCase());})"
-                                        />
+                                        >
+                                            <x-icon
+                                                name="funnel"
+                                                class="h-4 w-4"
+                                                wire:target="showSidebar"
+                                                wire:loading.class="animate-spin"
+                                            />
+                                        </button>
                                     @endif
                                 </div>
                                 @if ($isResizable)
@@ -201,6 +225,8 @@
                                         sm
                                         loading="showSidebar"
                                         icon="cog-6-tooth"
+                                        :title="__('Table settings')"
+                                        :aria-label="__('Table settings')"
                                         x-on:click="$wire.showSidebar().then(() => {$tsui.open.slide('data-table-sidebar-' + $wire.id.toLowerCase());})"
                                     />
                                 </div>
@@ -218,43 +244,7 @@
                             <tr>
                                 <td class="border-b border-gray-100 {{ $filterCellBackground }} px-1 py-0 dark:border-secondary-700/50">
                                     <template x-if="i === 0">
-                                        <div class="relative flex items-center justify-center" x-cloak x-show="$wire.selected.length > 0">
-                                            <x-button
-                                                x-ref="selectedActionsButton"
-                                                color="secondary"
-                                                flat
-                                                sm
-                                                icon="chevron-down"
-                                                x-on:click="showSelectedActions = !showSelectedActions"
-                                            />
-
-                                            <template x-teleport="body">
-                                                <div
-                                                    x-show="showSelectedActions"
-                                                    x-anchor.bottom-start="$refs.selectedActionsButton"
-                                                    x-on:click.outside="showSelectedActions = false"
-                                                    x-transition:enter="transition duration-200 ease-out"
-                                                    x-transition:enter-start="scale-95 opacity-0"
-                                                    x-transition:enter-end="scale-100 opacity-100"
-                                                    x-transition:leave="transition duration-75 ease-in"
-                                                    x-transition:leave-start="scale-100 opacity-100"
-                                                    x-transition:leave-end="scale-95 opacity-0"
-                                                    style="z-index: 3 "
-                                                    {{-- Many actions make the menu taller than the room above or below the button, the anchor only flips it, so it scrolls within the larger side instead of being cut off by the window. --}}
-                                                    x-bind:style="showSelectedActions && { maxHeight: (() => { const rect = $refs.selectedActionsButton.getBoundingClientRect(); return Math.max(window.innerHeight - rect.bottom, rect.top) - 16 + 'px'; })() }"
-                                                    class="mt-1 min-w-48 overflow-y-auto"
-                                                    x-cloak
-                                                >
-                                                    <x-card x-on:click="showSelectedActions = false;">
-                                                        <div class="flex flex-col gap-1.5">
-                                                            @foreach ($selectedActions as $action)
-                                                                {{ $action }}
-                                                            @endforeach
-                                                        </div>
-                                                    </x-card>
-                                                </div>
-                                            </template>
-                                        </div>
+                                        <x-tall-datatables::layouts.partials.selected-actions :selected-actions="$selectedActions" />
                                     </template>
                                     <template x-if="i > 0">
                                         <div class="flex items-center justify-center">
@@ -284,6 +274,7 @@
                                                             data-bwignore
                                                             data-lpignore="true"
                                                             class="min-w-0 flex-1 border-0 bg-transparent px-3 py-1 text-sm text-gray-600 placeholder-gray-300 outline-none focus:ring-0 dark:text-gray-300 dark:placeholder-gray-600"
+                                                            x-bind:aria-label="($wire.colLabels || {})[col] || col"
                                                             x-bind:placeholder="vi === 0 ? '…' : '{{ __('and') }}…'"
                                                             x-init="$el.value = getTextFilterValue(rowIndex, col, vi)"
                                                             x-effect="if (document.activeElement !== $el) $el.value = getTextFilterValue(rowIndex, col, vi)"
@@ -295,6 +286,7 @@
                                                                 class="shrink-0 cursor-pointer px-1 text-gray-400 transition-colors hover:text-emerald-500"
                                                                 x-on:click="addColumnInput(rowIndex, col)"
                                                                 title="{{ __('Add AND condition') }}"
+                                                                aria-label="{{ __('Add AND condition') }}"
                                                             >
                                                                 <x-icon name="plus" class="h-3.5 w-3.5" />
                                                             </button>
@@ -304,6 +296,8 @@
                                                                 type="button"
                                                                 class="shrink-0 cursor-pointer px-1 text-gray-400 transition-colors hover:text-red-500"
                                                                 x-on:click="removeColumnInput(rowIndex, col, vi)"
+                                                                title="{{ __('Remove AND condition') }}"
+                                                                aria-label="{{ __('Remove AND condition') }}"
                                                             >
                                                                 <x-icon name="x-mark" class="h-3.5 w-3.5" />
                                                             </button>
@@ -326,6 +320,7 @@
                                             >
                                                 <select
                                                     class="min-w-0 flex-1 border-0 bg-transparent px-3 py-1 text-sm text-gray-600 outline-none focus:ring-0 dark:text-gray-300"
+                                                    x-bind:aria-label="($wire.colLabels || {})[col] || col"
                                                     x-init="$nextTick(() => $el.value = getStoredValue())"
                                                     x-on:change="$wire.setTextFilter(col, $event.target.value ? (negated ? '!' : '') + $event.target.value : '', rowIndex)"
                                                 >
@@ -336,8 +331,10 @@
                                                 </select>
                                                 <button
                                                     type="button"
-                                                    class="shrink-0 cursor-pointer px-1 text-xs font-bold transition-colors"
-                                                    x-bind:class="negated ? 'text-red-500' : 'text-gray-300 hover:text-gray-500 dark:text-gray-500 dark:hover:text-gray-300'"
+                                                    class="mr-1 shrink-0 cursor-pointer rounded px-1 text-xs font-bold transition-colors"
+                                                    {{-- The sign changes with the state and the active one is filled, colour alone does not tell the two apart. --}}
+                                                    x-bind:class="negated ? 'bg-red-500 text-white dark:bg-red-600' : 'text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300'"
+                                                    x-bind:aria-pressed="negated.toString()"
                                                     x-on:click="
                                                         negated = !negated;
                                                         let sel = $el.parentElement.querySelector('select');
@@ -346,9 +343,9 @@
                                                         }
                                                     "
                                                     title="{{ __('Negate filter') }}"
-                                                >
-                                                    !=
-                                                </button>
+                                                    aria-label="{{ __('Negate filter') }}"
+                                                    x-text="negated ? '≠' : '='"
+                                                ></button>
                                             </div>
                                         </template>
                                     </td>
@@ -365,6 +362,7 @@
                                                     x-on:click="addTextFilterRow()"
                                                     class="cursor-pointer rounded p-0.5 text-gray-400 transition-colors hover:text-emerald-500"
                                                     title="{{ __('Add OR filter row') }}"
+                                                    aria-label="{{ __('Add OR filter row') }}"
                                                 >
                                                     <x-icon name="plus" class="h-4 w-4" />
                                                 </button>
@@ -374,6 +372,8 @@
                                                     type="button"
                                                     x-on:click="removeTextFilterRow(rowIndex)"
                                                     class="cursor-pointer rounded p-0.5 text-gray-400 transition-colors hover:text-red-500"
+                                                    title="{{ __('Remove OR filter row') }}"
+                                                    aria-label="{{ __('Remove OR filter row') }}"
                                                 >
                                                     <x-icon name="x-mark" class="h-4 w-4" />
                                                 </button>
@@ -415,6 +415,12 @@
                 @if (! $this->initialized)
                     <tr>
                         <td colspan="{{ $colCount }}" class="h-24 w-24 p-8"></td>
+                    </tr>
+                @elseif ($this->data['error'] ?? false)
+                    <tr>
+                        <td colspan="{{ $colCount }}" class="p-8">
+                            <x-tall-datatables::layouts.partials.load-error />
+                        </td>
                     </tr>
                 @elseif ($this->isGrouped())
                     @if (empty($this->data['groups'] ?? []))
@@ -518,8 +524,8 @@
                     @endif
                 @else
                     <tr>
-                        <td x-intersect:enter="$wire.initialized && $wire.loadMore()" colspan="{{ $colCount }}">
-                            <x-button color="secondary" light flat loading="loadMore" delay="longer" class="w-full" :text="__('Loading...')" />
+                        <td colspan="{{ $colCount }}">
+                            <x-tall-datatables::layouts.partials.load-more />
                         </td>
                     </tr>
                 @endif
