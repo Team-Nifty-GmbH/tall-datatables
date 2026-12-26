@@ -31,6 +31,9 @@ use Throwable;
 
 trait BuildsQueries
 {
+    /** @internal Set while a row already shown as a hit is read again, which needs no engine */
+    protected bool $searchesWithoutEngine = false;
+
     /** @internal Set for the one addFilter() call that receives a filter parseFilter() already converted */
     private bool $filterIsParsed = false;
 
@@ -392,12 +395,18 @@ trait BuildsQueries
 
         if ($this->search && method_exists($model, 'search')) {
             try {
-                if ($unpaginated) {
-                    // Every hit instead of the page shown, keys only. The engine caps the
-                    // list on its side (Meilisearch: maxTotalHits).
-                    $query = $model::query()->whereKey(
-                        data_get($this->getScoutSearch()->getScoutResults([], 10000, 1), 'ids', [])
+                if ($this->searchesWithoutEngine) {
+                    $query = $model::query();
+                } elseif ($unpaginated) {
+                    // The hits beyond the page shown, keys only: 10000 at most, or fewer when the
+                    // engine has a lower cap of its own (Meilisearch: maxTotalHits, 1000 by default).
+                    $searchResult = $this->getScoutSearch()->getScoutResults(
+                        [],
+                        min(10000, $this->scoutHitLimit[$this->search] ?? 10000),
+                        1
                     );
+                    $query = $model::query()->whereKey(data_get($searchResult, 'ids') ?? []);
+                    $query->scout_hits = data_get($searchResult, 'hits') ?? [];
                 } else {
                     $query = $this->getScoutSearch()
                         ->toEloquentBuilder($this->enabledCols, $this->perPage, $this->page);
@@ -628,24 +637,7 @@ trait BuildsQueries
                     1,
                 );
             } elseif (property_exists($query, 'scout_pagination')) {
-                $items = $query->get();
-                $hasAdditionalFilters = ! empty($this->userFilters);
-
-                if ($hasAdditionalFilters) {
-                    // When additional filters are applied on top of Scout results,
-                    // the Meilisearch estimatedTotalHits is inaccurate — use actual count
-                    $total = $query->toBase()->getCountForPagination();
-                } else {
-                    $total = max(data_get($query->scout_pagination, 'estimatedTotalHits'), $query->count());
-                }
-
-                $limit = data_get($query->scout_pagination, 'limit');
-                $result = new LengthAwarePaginator(
-                    $items,
-                    $total,
-                    $limit,
-                    ceil(data_get($query->scout_pagination, 'offset') / $limit) + 1,
-                );
+                $result = $this->paginateScoutHits($query);
             } else {
                 $result = $query->paginate(
                     perPage: $this->perPage,
@@ -922,6 +914,111 @@ trait BuildsQueries
         $this->applyFormatters($itemArray, $item, $rawArray);
 
         return $itemArray;
+    }
+
+    /**
+     * The engine knows nothing of the scopes and filters of the query, so its page and its
+     * total may hold hits the query leaves out. The hits that are left are counted and paged
+     * here, in the order of the engine. That covers the hits the engine lists at once, which
+     * are 10000 at most and in Meilisearch no more than maxTotalHits (1000 by default).
+     */
+    protected function paginateScoutHits(Builder $query): LengthAwarePaginator
+    {
+        $limit = (int) data_get($query->scout_pagination, 'limit');
+        $offset = (int) data_get($query->scout_pagination, 'offset');
+        $estimatedTotal = (int) data_get($query->scout_pagination, 'estimatedTotalHits');
+        $page = intdiv($offset, $limit) + 1;
+
+        $hitCount = count($query->hits ?? []);
+        $isHybrid = ! is_null(data_get($query->scout_pagination, 'semanticHitCount'));
+
+        // A hybrid search adds more semantic neighbours the larger the limit is, on the last page
+        // too. So the first page settles how many hits the search has.
+        if ($isHybrid) {
+            $estimatedTotal = max($estimatedTotal, $offset + $hitCount);
+
+            if ($offset > 0) {
+                $estimatedTotal = min($estimatedTotal, $this->scoutHitLimit[$this->search] ?? $estimatedTotal);
+            }
+        }
+
+        $this->scoutHitLimit = $isHybrid ? [$this->search => $estimatedTotal] : [];
+
+        // every hit is on this page, what the query leaves of it is the whole result
+        if ($offset === 0 && $estimatedTotal <= $hitCount && ($isHybrid || $hitCount < $limit)) {
+            $items = $query->get();
+
+            return new LengthAwarePaginator($items, $items->count(), $limit, $page);
+        }
+
+        $allHits = $this->buildSearch(unpaginated: true);
+
+        // an overridden buildSearch() or an engine that stopped answering
+        if (is_null($scoutHits = $allHits->scout_hits ?? null)) {
+            $items = $query->get();
+
+            return new LengthAwarePaginator(
+                $items,
+                $this->userFilters
+                    ? $query->toBase()->getCountForPagination()
+                    : max($estimatedTotal, $items->count()),
+                $limit,
+                $page
+            );
+        }
+
+        $remainingKeys = $allHits->clone()
+            // a having may read an alias of the select list
+            ->when(
+                ! $allHits->getQuery()->havings,
+                fn (Builder $builder): Builder => $builder->select($this->modelTable . '.' . $this->modelKeyName)
+            )
+            ->reorder()
+            ->toBase()
+            ->pluck($this->modelKeyName)
+            ->all();
+        $rankedKeys = array_values(array_intersect(array_keys($scoutHits), $remainingKeys));
+
+        // nothing is left out, so the page of the engine is the page to show
+        if (count($rankedKeys) === count($scoutHits) && (! $isHybrid || $offset + $hitCount <= $estimatedTotal)) {
+            return new LengthAwarePaginator(
+                $query->get(),
+                max($estimatedTotal, count($rankedKeys)),
+                $limit,
+                $page
+            );
+        }
+
+        $pageKeys = array_slice($rankedKeys, $offset, $limit);
+        $ranks = array_flip($pageKeys);
+
+        // Highlights only come with a page of the engine, so the pages that hold the rows shown
+        // are read as well. Five at most, rows further back are shown without highlights.
+        $engineRanks = array_flip(array_keys($scoutHits));
+        $highlightedHits = collect($pageKeys)
+            ->diff(array_keys($query->hits ?? []))
+            ->map(fn (int|string $key): int => intdiv($engineRanks[$key], $limit) + 1)
+            ->unique()
+            ->take(5)
+            ->map(fn (int $enginePage): array => rescue(
+                fn (): array => data_get(
+                    $this->getScoutSearch()->getScoutResults($this->enabledCols, $limit, $enginePage),
+                    'hits'
+                ) ?? [],
+                []
+            ));
+
+        $query->hits = array_replace(Arr::only($scoutHits, $pageKeys), $query->hits ?? [], ...$highlightedHits);
+
+        return new LengthAwarePaginator(
+            $allHits->whereKey($pageKeys)
+                ->get()
+                ->sortBy(fn (Model $item): int => $ranks[$item->getKey()])
+                ->values(),
+            count($rankedKeys),
+            $limit,
+            $page
+        );
     }
 
     /**

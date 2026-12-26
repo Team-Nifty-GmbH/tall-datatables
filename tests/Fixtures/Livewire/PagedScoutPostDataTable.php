@@ -21,10 +21,12 @@ class PagedScoutPostDataTable extends DataTable
 
     public int $perPage = 2;
 
+    public array $scoutOptions = [];
+
     protected string $model = SearchablePost::class;
 
     protected function getScoutSearch(): Builder
     {
-        return new PagedScoutBuilder(new SearchablePost(), $this->search);
+        return (new PagedScoutBuilder(new SearchablePost(), $this->search))->options($this->scoutOptions);
     }
 }
