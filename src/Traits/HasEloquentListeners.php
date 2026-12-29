@@ -3,6 +3,7 @@
 namespace TeamNiftyGmbH\DataTable\Traits;
 
 use Illuminate\Database\Eloquent\BroadcastsEvents;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Livewire\Attributes\Locked;
 
@@ -86,7 +87,7 @@ trait HasEloquentListeners
             return;
         }
 
-        $model = $this->buildSearch()->whereKey($this->getKeyFromEventData($eventData))->first();
+        $model = $this->readRow($eventData);
         if (is_null($model)) {
             $this->echoDeleted($eventData);
 
@@ -175,7 +176,7 @@ trait HasEloquentListeners
             return;
         }
 
-        $model = $this->buildSearch()->whereKey($key)->first();
+        $model = $this->readRow($eventData);
         if (is_null($model)) {
             $this->echoDeleted($eventData);
 
@@ -199,6 +200,21 @@ trait HasEloquentListeners
 
         return ! is_null($key)
             && in_array((string) $key, array_map('strval', $this->rowKeys($this->data)), true);
+    }
+
+    /**
+     * A row that is shown is a hit of the search already, so only the query decides whether it
+     * stays. Asking the engine would take a request per event and miss rows of its later pages.
+     */
+    protected function readRow(array $eventData): ?Model
+    {
+        $this->searchesWithoutEngine = $this->isLoadedRow($eventData);
+
+        try {
+            return $this->buildSearch()->whereKey($this->getKeyFromEventData($eventData))->first();
+        } finally {
+            $this->searchesWithoutEngine = false;
+        }
     }
 
     protected function rowKeys(array $data): array

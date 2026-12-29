@@ -127,6 +127,10 @@ class DataTable extends Component
 
     public bool $rendersSidebar = false;
 
+    /** How many hits a hybrid search counts, keyed by the search it belongs to. */
+    #[Locked]
+    public array $scoutHitLimit = [];
+
     public string $search = '';
 
     public array $sessionFilter = [];
@@ -630,10 +634,7 @@ class DataTable extends Component
         }
 
         $this->setData(is_array($result) ? $result : $result->toArray());
-        // a filtered search only counts the hits of the page shown, select all covers every hit
-        $this->wildcardSelectTotal = property_exists($query, 'scout_pagination') && $this->userFilters && ! isset($this->data['error'])
-            ? $this->buildSearch(unpaginated: true)->toBase()->getCountForPagination()
-            : (int) data_get($this->data, 'total', 0);
+        $this->wildcardSelectTotal = (int) data_get($this->data, 'total', 0);
 
         if (in_array('*', $this->selected)) {
             $this->selected = ['*'];
